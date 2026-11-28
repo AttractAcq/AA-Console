@@ -5,6 +5,7 @@ import { Button } from "../../components/Button";
 import { IndexDetail, type IndexColumn } from "../../components/index-detail/IndexDetail";
 import { supabase } from "../../lib/supabase";
 import type { Database } from "../../types/database";
+import { OfferVersionContent } from "./OfferVersionContent";
 import { ServiceOffersPanel } from "./ServiceOffersPanel";
 
 type Offer = Database["public"]["Tables"]["service_offers"]["Row"];
@@ -351,6 +352,7 @@ export function OfferStudioPanel({ view = "offers" }: { view?: "offers" | "build
         items={proposedOffers}
         columns={columns}
         paramKey="offer"
+        detailPresentation="dialog"
         emptyLabel="No proposed offers. Open Build to make a baseline service or approved-opportunity offer."
         nameOf={(offer) => offer.service_name}
         action={<Link to={`/clients/${clientId}/delivery/offer-studio?tab=build`}
@@ -415,24 +417,7 @@ export function OfferStudioPanel({ view = "offers" }: { view?: "offers" | "build
                 </div>
               )}
 
-              <div>
-                <p className="font-medium text-card-foreground">Versions</p>
-                {all.length === 0 ? (
-                  <p className="text-muted-foreground">
-                    No version yet. Add one in Service Offers to give this offer a price, promise
-                    and claims.
-                  </p>
-                ) : (
-                  <ul className="mt-1 space-y-1 text-muted-foreground">
-                    {all.map((version) => (
-                      <li key={version.id}>
-                        v{version.version} — {version.price_amount ?? "no price"} {version.currency}
-                        {signedOff(version.id) ? ", signed off" : ", awaiting sign-off"}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+              <OfferVersions versions={all} signedOff={signedOff} />
 
               <p>
                 <Link
@@ -454,6 +439,7 @@ export function OfferStudioPanel({ view = "offers" }: { view?: "offers" | "build
         items={approvedOffers}
         columns={columns}
         paramKey="offer"
+        detailPresentation="dialog"
         emptyLabel="No latest offer version has a recorded sign-off."
         nameOf={(offer) => offer.service_name}
         rowActions={(offer) => <span className="flex flex-wrap gap-3">
@@ -481,6 +467,7 @@ export function OfferStudioPanel({ view = "offers" }: { view?: "offers" | "build
               </li>)}
             </ul>
           </div>}
+          <OfferVersions versions={versionsFor(offer)} signedOff={signedOff} />
           <Link to={`/clients/${clientId}/delivery/offer-studio?tab=build&offer=${offer.id}`}
             className="text-brand-strong underline">View versions and linked campaigns</Link>
         </div>}
@@ -490,6 +477,7 @@ export function OfferStudioPanel({ view = "offers" }: { view?: "offers" | "build
         items={archivedOffers}
         columns={columns}
         paramKey="offer"
+        detailPresentation="dialog"
         emptyLabel="No archived offers."
         nameOf={(offer) => offer.service_name}
         rowActions={(offer) => <button type="button" disabled={busy !== null}
@@ -500,14 +488,24 @@ export function OfferStudioPanel({ view = "offers" }: { view?: "offers" | "build
           <p>Archive does not retract existing live use. {liveUsesFor(offer).length} recorded live use(s) remain.</p>
           <p>New versions, sign-offs and campaign bindings are held until this offer is restored.</p>
           <p>{versionsFor(offer).length} recorded version(s); {versionsFor(offer).filter((version) => signedOff(version.id)).length} signed off.</p>
-          <ul className="space-y-1">
-            {versionsFor(offer).map((version) => <li key={version.id}>
-              v{version.version} · {signedOff(version.id) ? "Signed off" : "Proposed"} · {version.promise} ·
-              <span className="font-mono text-xs"> {version.content_hash.slice(0, 16)}…</span>
-            </li>)}
-          </ul>
+          <OfferVersions versions={versionsFor(offer)} signedOff={signedOff} />
         </div>}
       />
     </div>
   );
+}
+
+function OfferVersions({ versions, signedOff }: { versions: Version[]; signedOff: (id: string) => boolean }) {
+  if (versions.length === 0) return <p className="text-muted-foreground">No version yet.</p>;
+
+  return <div className="space-y-3">
+    {versions.map((version, index) => (
+      <details key={version.id} open={index === 0} className="rounded-lg border border-border p-4">
+        <summary className="cursor-pointer font-semibold">
+          Version {version.version} · {signedOff(version.id) ? "Approved" : "Draft"}
+        </summary>
+        <OfferVersionContent version={version} />
+      </details>
+    ))}
+  </div>;
 }
