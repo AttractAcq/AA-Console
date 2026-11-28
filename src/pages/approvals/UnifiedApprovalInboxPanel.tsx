@@ -1662,6 +1662,8 @@ export function UnifiedApprovalInboxPanel({ scope = "client", pendingTable = fal
   const scopeKey = multiClient ? scope : clientId ?? null;
   const initialSource = new URLSearchParams(location.search).get("source");
   const compact = pendingTable && !multiClient && !initialSource;
+  const [planIntake, setPlanIntake] = useState<Array<{ id: string; name: string }>>([]);
+  const [planIntakeError, setPlanIntakeError] = useState<string | null>(null);
   const [intake, setIntake] = useState<CreativeReviewCandidate[]>([]);
   const [review, setReview] = useState<{ id: string; decision: "approved" | "rejected" } | null>(null);
   const [requests, setRequests] = useState<UnifiedApprovalRequest[]>([]);
@@ -1686,10 +1688,31 @@ export function UnifiedApprovalInboxPanel({ scope = "client", pendingTable = fal
   const [aal, setAal] = useState<"aal2" | "aal1" | "unavailable">("unavailable");
   const refreshSequence = useRef(0);
 
+  const refreshPlanIntake = useCallback(async () => {
+    if (!compact || !clientId || page !== 0) return;
+    const sequence = refreshSequence.current;
+    try {
+      const result = await supabase.from("client_campaigns").select("id,name")
+        .eq("client_id", clientId).is("archived_at", null).not("built_at", "is", null)
+        .is("plan_approved_at", null).order("built_at", { ascending: false });
+      if (result.error) throw result.error;
+      if (sequence !== refreshSequence.current) return;
+      setPlanIntake(result.data ?? []);
+      setPlanIntakeError(null);
+    } catch (cause) {
+      if (sequence !== refreshSequence.current) return;
+      setPlanIntake([]);
+      setPlanIntakeError((cause as { message?: string }).message ?? "Campaign plans could not be loaded.");
+    }
+  }, [clientId, compact, page]);
+
   const refresh = useCallback(async () => {
     if (!multiClient && !clientId) return;
     const sequence = ++refreshSequence.current;
     setLoading(true);
+    setPlanIntake([]);
+    setPlanIntakeError(null);
+    const pendingPlans = refreshPlanIntake();
     try {
       let query = supabase.from("approval_inbox_v6").select("*");
       if (!multiClient) query = query.eq("client_id", clientId!);
@@ -1741,6 +1764,8 @@ export function UnifiedApprovalInboxPanel({ scope = "client", pendingTable = fal
       } catch {
         setAal("unavailable");
       }
+      await pendingPlans;
+      if (sequence !== refreshSequence.current) return;
       setRequests(rows);
       setIntake(intakeRows);
       setDecisions(decisionRows);
@@ -1758,7 +1783,7 @@ export function UnifiedApprovalInboxPanel({ scope = "client", pendingTable = fal
         setLoading(false);
       }
     }
-  }, [clientId, clientFilter, compact, kindFilter, manager, multiClient, page, scopeKey, sourceDeepLink, statusFilter]);
+  }, [clientId, clientFilter, compact, kindFilter, manager, multiClient, page, refreshPlanIntake, scopeKey, sourceDeepLink, statusFilter]);
 
   useEffect(() => {
     let cancelled = false;
@@ -2119,7 +2144,7 @@ export function UnifiedApprovalInboxPanel({ scope = "client", pendingTable = fal
       {!selected && decisionError && <p role="alert" className="text-sm text-destructive">{decisionError}</p>}
       {!error && (waiting && !requests.length
         ? <p role="status" className="text-sm text-muted-foreground">Loading approvals…</p>
-        : requests.length === 0 && intake.length === 0
+        : requests.length === 0 && intake.length === 0 && planIntake.length === 0
           ? <p className="text-sm text-muted-foreground">{page ? "No pending approvals on this page." : "No pending approvals."}</p>
           : <div className="overflow-x-auto rounded-lg border border-border bg-card">
             <table className="w-full text-left text-sm">
@@ -2148,6 +2173,16 @@ export function UnifiedApprovalInboxPanel({ scope = "client", pendingTable = fal
                   </div></td>
                 </tr>;
               })}
+              {planIntake.map((plan) => {
+                const source = `/clients/${clientId}/delivery/campaign-factory/${plan.id}`;
+                return <tr key={`campaign-plan:${plan.id}`} className="border-b border-border last:border-b-0">
+                  <td className="p-3">
+                    <Link className="font-medium text-primary underline" to={source}>{plan.name}</Link>
+                    <p className="mt-1 text-xs text-muted-foreground">Campaign plan awaiting approval</p>
+                  </td>
+                  <td className="p-3"><Link className="underline" to={source}>Review plan</Link></td>
+                </tr>;
+              })}
               {intake.map((asset) => <tr key={`intake:${asset.id}`} className="border-b border-border last:border-b-0">
                 <td className="p-3">
                   <Link className="font-medium text-primary underline"
@@ -2166,6 +2201,7 @@ export function UnifiedApprovalInboxPanel({ scope = "client", pendingTable = fal
               </tr>)}</tbody>
             </table>
           </div>)}
+      {planIntakeError && <p className="text-sm text-destructive">Campaign plan intake unavailable: {planIntakeError}</p>}
       {(page > 0 || hasNextPage) && <nav aria-label="Approval pages" className="flex gap-3 text-sm">
         <button type="button" disabled={page === 0 || waiting} className="underline disabled:opacity-50"
           onClick={() => setPageState({ scopeKey, page: page - 1 })}>Previous</button>
