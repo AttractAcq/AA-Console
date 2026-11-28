@@ -283,6 +283,7 @@ function CampaignExecutionPanelContent() {
   const [v2TabSelection, setV2TabSelection] = useState({ campaignId, tab: "plan" });
   const v2Tab = v2TabSelection.campaignId === campaignId ? v2TabSelection.tab : "plan";
   const metaToolsOpen = metaToolsOpenFor === campaignId;
+  const [planReview, setPlanReview] = useState<{ campaign: Campaign; note: string; error?: string } | null>(null);
   const [confirmAction, setConfirmAction] = useState<{ campaign: Campaign; kind: "archive" | "delete" | "plan" | "launch" | "clone" } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -570,8 +571,8 @@ function CampaignExecutionPanelContent() {
    * screen -- it records a decision about a specific plan, and correcting the
    * plan afterwards withdraws it.
    */
-  const approvePlan = async (campaign: Campaign) => {
-    const note = window.prompt("Anything to record about this plan? (optional)") ?? null;
+  const approvePlan = async (campaign: Campaign, note: string) => {
+    if (busy) return;
     setBusy(true);
     setProblem(null);
     const { error } = await supabase.rpc("approve_campaign_plan_v6", {
@@ -580,11 +581,13 @@ function CampaignExecutionPanelContent() {
     });
     setBusy(false);
     if (error) {
-      setProblem(error.message);
+      setPlanReview((review) => review && { ...review, error: error.message });
       return;
     }
     setNotice(`Plan approved for "${campaign.name}". The agents can build from it now.`);
+    setPlanReview(null);
     void refresh();
+    void packageState.refresh();
   };
 
   /**
@@ -977,7 +980,7 @@ function CampaignExecutionPanelContent() {
                     className={buttonClass}
                     disabled={busy || (c.acquisition_mode !== "legacy" && c.content_count > 0 &&
                       (contentSpec?.length !== c.content_count || (c.content_ideas_generated_at !== null && plannedIdeas?.length !== c.content_count)))}
-                    onClick={() => void approvePlan(c)}
+                    onClick={() => setPlanReview({ campaign: c, note: "" })}
                   >
                     {c.plan_approved_at === null ? "Approve this plan" : "Approve again"}
                   </button>
@@ -1023,7 +1026,8 @@ function CampaignExecutionPanelContent() {
             {c.campaign_kind && v2Tab === "lead-magnet" && c.needs_lead_magnet && clientId && <>
               <CampaignConversionWork clientId={clientId} campaignId={c.id}
                 needsPage={false} needsAgent={false} needsMagnet visibleModule="magnet" />
-              <section className="py-4" aria-label="Campaign lead magnet studio">
+              <section className="space-y-4 py-4" aria-label="Campaign lead magnet studio">
+                {assetGeneration}
                 <LeadMagnetStudioPanel key={c.id} campaignId={c.id} />
               </section>
             </>}
@@ -1327,7 +1331,25 @@ function CampaignExecutionPanelContent() {
         onSaved={() => setEditingPlan(null)}
       />
 
-      <Modal open={confirmAction !== null} onClose={() => setConfirmAction(null)} title="Confirm campaign action">
+      <Modal open={planReview !== null} onClose={() => { if (!busy) setPlanReview(null); }} title="Approve campaign plan">
+        {planReview && <form className="space-y-4" onSubmit={(event) => {
+          event.preventDefault();
+          void approvePlan(planReview.campaign, planReview.note);
+        }}>
+          <p className="text-sm">Approve the saved plan for {planReview.campaign.name}.</p>
+          <label className="block text-sm">Review note (optional)
+            <textarea className="mt-1 w-full rounded-md border border-border bg-background p-2" value={planReview.note}
+              onChange={(event) => setPlanReview({ ...planReview, note: event.target.value })} />
+          </label>
+          {planReview.error && <p role="alert" className="text-sm text-destructive">{planReview.error}</p>}
+          <div className="flex justify-end gap-2">
+            <button type="button" className={buttonClass} disabled={busy} onClick={() => setPlanReview(null)}>Cancel</button>
+            <button type="submit" className={buttonClass} disabled={busy}>{busy ? "Approving…" : "Approve plan"}</button>
+          </div>
+        </form>}
+      </Modal>
+
+      <Modal open={confirmAction !== null} onClose={() => setConfirmAction(null)} title={confirmAction?.kind === "plan" ? "Confirm planner run" : "Confirm campaign action"}>
         {confirmAction && <div className="space-y-4 text-sm">
           <p>{confirmAction.kind === "delete"
             ? `Delete “${confirmAction.campaign.name}” and its campaign ideas, briefs, and generated assets? Linked landing pages and sales agents remain. This cannot be undone.`
