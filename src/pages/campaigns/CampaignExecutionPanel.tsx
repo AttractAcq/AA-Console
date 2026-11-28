@@ -840,6 +840,37 @@ function CampaignExecutionPanelContent() {
                   </p></div>
                 <button type="button" className={buttonClass} onClick={() => setEditing(c)}>Edit campaign</button>
               </div>
+              <dl className="mt-4 grid gap-4 border-t border-border pt-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                <div><dt className="text-muted-foreground">Brief</dt><dd className="whitespace-pre-wrap">{c.brief}</dd></div>
+                <div><dt className="text-muted-foreground">Objective</dt><dd>{c.objective ?? "Awaiting plan"}</dd></div>
+                <div><dt className="text-muted-foreground">Offer</dt><dd>{c.offer_summary ?? "—"}</dd></div>
+                <div><dt className="text-muted-foreground">Budget</dt><dd>{c.budget == null ? "—" : c.budget.toLocaleString()}</dd></div>
+                <div><dt className="text-muted-foreground">Template</dt><dd>{c.template ?? "—"}</dd></div>
+                <div><dt className="text-muted-foreground">Dates</dt><dd>{c.starts_on ?? "—"} to {c.ends_on ?? "—"}</dd></div>
+              </dl>
+            </section>
+            <div className="mt-6 flex flex-wrap gap-1 border-b border-border" role="tablist" aria-label="Campaign sections">
+              {([["overview", "Overview"], ["opportunity", "Opportunity"], ...tabs] as Array<[string, string]>).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={v2Tab === id} onClick={() => setV2TabSelection({ campaignId, tab: id })} className={cn("border-b-2 px-4 py-2 text-sm", v2Tab === id ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>{label}</button>)}
+            </div>
+            {v2Tab === "overview" && <section className="space-y-4 py-4" aria-label="Launch checklist">
+              <h3 className="font-semibold">Jobs to do before launch</h3>
+              {reqs.some((check) => !check.met) ? <ul className="space-y-2">
+                {reqs.filter((check) => !check.met).map((check) => <li key={check.requirement}
+                  className="rounded-md border border-border bg-card p-3 text-sm">{check.detail || check.requirement}</li>)}
+              </ul> : <p className="text-sm text-muted-foreground">{reqs.length ? "All listed artifact checks are complete." : "Readiness checks are unavailable."}</p>}
+            {clientId && !c.campaign_kind && c.acquisition_mode !== "legacy" &&
+              <CampaignPackageReadiness campaignId={c.id} clientId={clientId} />}
+            {clientId && !c.campaign_kind && c.acquisition_mode !== "legacy" &&
+              <CampaignSweepWork clientId={clientId} campaignId={c.id} />}
+            {clientId && !c.campaign_kind && c.acquisition_mode !== "legacy"
+              && (c.needs_landing_page || c.needs_sales_agent || c.needs_lead_magnet) &&
+              <CampaignConversionWork clientId={clientId} campaignId={c.id}
+                needsPage={c.needs_landing_page} needsAgent={c.needs_sales_agent}
+                needsMagnet={c.needs_lead_magnet} />}
+              {launchDue.get(c.id) && <CampaignLaunchGate due={launchDue.get(c.id)!} />}
+            </section>}
+            {v2Tab === "opportunity" && <section className="space-y-4 py-4" aria-label="Campaign opportunity">
+              <h3 className="font-semibold">Campaign opportunity</h3>
               {/* Why this campaign exists, where something says so. Read from
                   the opportunity as it stands now rather than copied at
                   creation: a campaign built on something since paused should
@@ -884,41 +915,18 @@ function CampaignExecutionPanelContent() {
                   Campaign opportunity sources could not be read. Source-dependent actions remain unverified.
                 </p>
               )}
-              <dl className="mt-4 grid gap-4 border-t border-border pt-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
-                <div><dt className="text-muted-foreground">Brief</dt><dd className="whitespace-pre-wrap">{c.brief}</dd></div>
-                <div><dt className="text-muted-foreground">Objective</dt><dd>{c.objective ?? "Awaiting plan"}</dd></div>
-                <div><dt className="text-muted-foreground">Offer</dt><dd>{c.offer_summary ?? "—"}</dd></div>
-                <div><dt className="text-muted-foreground">Budget</dt><dd>{c.budget == null ? "—" : c.budget.toLocaleString()}</dd></div>
-                <div><dt className="text-muted-foreground">Template</dt><dd>{c.template ?? "—"}</dd></div>
-                <div><dt className="text-muted-foreground">Dates</dt><dd>{c.starts_on ?? "—"} to {c.ends_on ?? "—"}</dd></div>
-              </dl>
-            </section>
-            <div className="mt-6 flex flex-wrap gap-1 border-b border-border" role="tablist" aria-label="Campaign sections">
-              {([["overview", "Overview"], ...tabs] as Array<[string, string]>).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={v2Tab === id} onClick={() => setV2TabSelection({ campaignId, tab: id })} className={cn("border-b-2 px-4 py-2 text-sm", v2Tab === id ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>{label}</button>)}
-            </div>
-            {v2Tab === "overview" && <section className="space-y-4 py-4" aria-label="Launch checklist">
-            <section className="mt-4 rounded-lg border border-border bg-card p-4" aria-label="Readiness and blockers">
+            <section className="rounded-lg border border-border bg-card p-4" aria-label="Readiness and blockers">
               <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Readiness and blockers</h3><button type="button" className={buttonClass} onClick={() => { void refresh(); void packageState.refresh(); }}>Refresh status</button></div>
               {packageState.error && <p role="alert" className="mt-2 text-xs text-destructive">Package status unavailable: {packageState.error}</p>}
               {packageState.loading && <p className="mt-2 text-xs text-muted-foreground">Loading package…</p>}
               {packageState.manifest ? <p className="mt-2 text-xs text-muted-foreground">Package v{packageState.manifest.version} · created {new Date(packageState.manifest.created_at).toLocaleString()} · plan hash {packageState.manifest.plan_hash.slice(0, 12)}… Content and approvals must be checked against this version.</p>
                 : c.acquisition_mode !== "legacy" && !packageState.loading && <p className="mt-2 text-xs text-muted-foreground">No versioned package yet. Run the planner to create one.</p>}
               {packageState.items.length > 0 && <p className="mt-2 text-xs text-muted-foreground">Package scope: {packageState.items.filter((item) => item.required).map((item) => item.item_key.replaceAll("_", " ")).join(", ")}. These are planned dependencies, not completed work.</p>}
-              {reqs.length ? <><p className="mt-3 text-xs font-medium">Artifact checks</p><ul className="mt-1 space-y-1">{reqs.map((r) => <li key={r.requirement} className="flex gap-2 text-xs"><span className={r.met ? "text-brand-strong" : "text-destructive"}>{r.met ? "●" : "○"}</span><span className="font-medium">{r.requirement}</span><span className="text-muted-foreground">{r.detail}</span></li>)}</ul></>
+              {reqs.length ? <><p className="mt-4 text-sm font-medium">Artifact checks</p><ul className="mt-2 grid gap-2 sm:grid-cols-2">{reqs.map((r) => <li key={r.requirement} className="flex gap-2 rounded-md border border-border p-3 text-sm"><span className={r.met ? "text-brand-strong" : "text-destructive"}>{r.met ? "●" : "○"}</span><span className="font-medium">{r.requirement}</span><span className="text-muted-foreground">{r.detail}</span></li>)}</ul></>
                 : <p className="mt-2 text-xs text-muted-foreground">Artifact readiness is unavailable; launch cannot be assessed.</p>}
               {packageState.manifest && <p className="mt-3 text-xs text-muted-foreground">New content links record the campaign package active when linked. Older links are marked as not version-bound; review the exact asset before requesting external approval.</p>}
               {packageState.approvals.length > 0 && <p className="mt-3 text-xs text-muted-foreground">Current-package approvals: {packageState.approvals.map((approval) => `${approval.action_key.replaceAll("_", " ")} · ${approval.status}`).join("; ")}</p>}
             </section>
-            {clientId && !c.campaign_kind && c.acquisition_mode !== "legacy" &&
-              <CampaignPackageReadiness campaignId={c.id} clientId={clientId} />}
-            {clientId && !c.campaign_kind && c.acquisition_mode !== "legacy" &&
-              <CampaignSweepWork clientId={clientId} campaignId={c.id} />}
-            {clientId && !c.campaign_kind && c.acquisition_mode !== "legacy"
-              && (c.needs_landing_page || c.needs_sales_agent || c.needs_lead_magnet) &&
-              <CampaignConversionWork clientId={clientId} campaignId={c.id}
-                needsPage={c.needs_landing_page} needsAgent={c.needs_sales_agent}
-                needsMagnet={c.needs_lead_magnet} />}
-              {launchDue.get(c.id) && <CampaignLaunchGate due={launchDue.get(c.id)!} />}
             </section>}
             <div className="relative mt-4">
               <Button onClick={() => setActionsOpen((open) => !open)}>Action buttons</Button>
