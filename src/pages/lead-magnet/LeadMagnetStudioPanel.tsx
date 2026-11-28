@@ -12,7 +12,7 @@ import {
   CHANNEL_HINT, MAGNET_FORMATS,
   addVersion, attestApprovalFile, createMagnet, decideApproval, downloadAndRecordMagnetVersion,
   fetchApprovals, fetchDeliveriesDue, fetchDeliverySwitch, fetchMagnetOperatorEvents, fetchMagnets,
-  fetchVersions, recordMagnetOperatorHandoff, requestApproval, revokeApproval,
+  fetchVersions, readVerifiedMagnetFile, recordMagnetOperatorHandoff, requestApproval, revokeApproval,
   type LeadMagnet, type LeadMagnetApproval,
   type LeadMagnetDue, type LeadMagnetOperatorEvent, type LeadMagnetVersion,
 } from "../../lib/leadMagnets";
@@ -193,12 +193,13 @@ export function LeadMagnetStudioPanel({ campaignId }: { campaignId?: string } = 
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
       <IndexDetail
+        detailPresentation={campaignId ? "dialog" : "inline"}
         title="Magnets"
         paramKey="magnet"
         items={visibleMagnets}
         nameOf={(magnet) => magnet.name}
         emptyLabel={loading ? "Loading magnets…" : campaignId
-          ? "No magnet is linked to this campaign yet. Run the campaign sweep in Plan, then refresh here."
+          ? "No magnet is linked yet. Start production with Generate campaign assets in Paid or Organic, then refresh here."
           : "No magnets yet — start with what the client already gives people"}
         unselectedLabel="Choose a magnet to see its versions and decide on them."
         action={campaignId
@@ -283,6 +284,7 @@ export function LeadMagnetStudioPanel({ campaignId }: { campaignId?: string } = 
           <MagnetDetail
             clientId={clientId!}
             magnet={magnet}
+            showPreview={Boolean(campaignId)}
             versions={versionsOf(magnet.id)}
             operatorEvents={operatorEvents.filter((event) =>
               versionsOf(magnet.id).some((version) => version.id === event.magnet_version_id))}
@@ -409,12 +411,13 @@ export function LeadMagnetStudioPanel({ campaignId }: { campaignId?: string } = 
  * are both shown next to the buttons that approve them.
  */
 function MagnetDetail({
-  clientId, magnet, versions, operatorEvents, clientDeliverySwitch, due,
+  clientId, magnet, showPreview, versions, operatorEvents, clientDeliverySwitch, due,
   liveApproval, pendingApproval, campaignName,
   busy, loading, onNewVersion, onAct,
 }: {
   clientId: string;
   magnet: LeadMagnet;
+  showPreview: boolean;
   versions: LeadMagnetVersion[];
   operatorEvents: LeadMagnetOperatorEvent[];
   clientDeliverySwitch: boolean;
@@ -598,6 +601,7 @@ function MagnetDetail({
                     </Button>
                   </div>
                 )}
+                {showPreview && <MagnetFilePreview version={version} />}
               </article>
             );
           })
@@ -630,4 +634,40 @@ function MagnetDetail({
       </section>
     </div>
   );
+}
+
+function MagnetFilePreview({ version }: { version: LeadMagnetVersion }) {
+  const [open, setOpen] = useState(false);
+  const [preview, setPreview] = useState<{ kind: "html" | "text"; content: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadPreview = async () => {
+    setOpen(true);
+    setError(null);
+    try {
+      const file = await readVerifiedMagnetFile(version.storage_path, version.content_sha256, version.file_bytes);
+      const path = version.storage_path.toLowerCase();
+      const html = path.endsWith(".html") || path.endsWith(".htm") || file.type === "text/html";
+      const text = path.endsWith(".md") || path.endsWith(".txt") || file.type.startsWith("text/");
+      if (!html && !text) {
+        setError("Inline preview is available for HTML and text files. Use Download to open this file.");
+        return;
+      }
+      setPreview({ kind: html ? "html" : "text", content: await file.text() });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to read the file.");
+    }
+  };
+
+  return <div className="mt-4 space-y-2">
+    <Button onClick={() => { if (open) setOpen(false); else if (preview) setOpen(true); else void loadPreview(); }}>
+      {open ? "Hide file preview" : "Preview exact file"}
+    </Button>
+    {open && (error ? <p role="alert" className="text-sm">{error}</p>
+      : !preview ? <p role="status" className="text-sm">Verifying file…</p>
+      : preview.kind === "html" ? <iframe title={`Lead magnet version ${version.version}`}
+        sandbox="" referrerPolicy="no-referrer" className="h-96 w-full rounded border border-border bg-white"
+        srcDoc={`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">${preview.content}`} />
+        : <div className="whitespace-pre-wrap break-words rounded border border-border p-3 text-sm">{preview.content}</div>)}
+  </div>;
 }
