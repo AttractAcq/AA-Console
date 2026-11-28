@@ -247,7 +247,7 @@ describe("campaign pages", () => {
   it("keeps campaign actions behind a second confirmation in v2", async () => {
     show([planned()], READY);
     expect(await screen.findByRole("heading", { name: "Winter full-arch push" })).toBeInTheDocument();
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Plan", "Content", "Launch state"]);
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Overview", "Opportunity", "Plan", "Content", "Launch state"]);
     await userEvent.click(screen.getByRole("button", { name: "Action buttons" }));
     await userEvent.click(screen.getByRole("button", { name: "Launch" }));
     expect(screen.getByRole("dialog", { name: "Confirm campaign action" })).toHaveTextContent("Launch");
@@ -259,7 +259,7 @@ describe("campaign pages", () => {
   it("shows paid build tabs for paid campaigns", async () => {
     show([planned({ acquisition_mode: "paid", paid_platform: "meta" })], READY);
     expect(await screen.findByRole("heading", { name: "Winter full-arch push" })).toBeInTheDocument();
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Plan", "Content", "Landing Page", "Sales Agent", "Meta Ads", "Launch state"]);
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Overview", "Opportunity", "Plan", "Content", "Landing Page", "Sales Agent", "Meta Ads", "Launch state"]);
     expect(screen.getAllByText("Book 40 consultations in January")).toHaveLength(2);
     expect(screen.getByText("Chewing is not a cosmetic problem")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "Meta Ads" }));
@@ -274,7 +274,7 @@ describe("campaign pages", () => {
     expect(await screen.findByRole("heading", { name: "Winter full-arch push" })).toBeInTheDocument();
     expect(screen.getByText("Legacy / unknown · Organic + Paid · Meta Ads")).toBeInTheDocument();
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-      "Plan", "Content", "Landing Page", "Sales Agent", "Meta Ads", "Launch state",
+      "Overview", "Opportunity", "Plan", "Content", "Landing Page", "Sales Agent", "Meta Ads", "Launch state",
     ]);
     await userEvent.click(screen.getByRole("tab", { name: "Meta Ads" }));
     expect(screen.getByRole("heading", { name: "Meta paid handoff" })).toBeInTheDocument();
@@ -294,9 +294,10 @@ describe("campaign pages", () => {
       needs_landing_page: false, needs_sales_agent: false, needs_lead_magnet: true })]);
     expect(await screen.findByRole("heading", { name: "Winter full-arch push" })).toBeInTheDocument();
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-      "Plan", "Organic", "Lead Magnet", "Launch",
+      "Overview", "Opportunity", "Plan", "Organic", "Lead Magnet", "Launch",
     ]);
-    expect(screen.getByText(/Standalone campaign. No market opportunity is required/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "Opportunity" }));
+    expect(screen.getByText(/Standalone campaign. To link a market opportunity/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "Lead Magnet" }));
     expect(within(screen.getByRole("region", { name: "Campaign lead magnet studio" }))
       .getByTestId("inline-magnet-studio")).toHaveTextContent("camp-1");
@@ -310,15 +311,16 @@ describe("campaign pages", () => {
     expect(await screen.findByRole("heading", { name: "Winter full-arch push" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "Paid" }));
     expect(screen.getByRole("region", { name: "Campaign production work" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Paid operator pack" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Paid operator pack" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "Launch" }));
     expect(screen.getByRole("region", { name: "Campaign package readiness" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Launch paid operator pack" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Freeze operator bundle" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add operator bundle" })).toBeInTheDocument();
   });
 
   it("shows route and artifact blockers while keeping a planned campaign's edit form to its name", async () => {
     show([planned({ acquisition_mode: "paid", paid_platform: "meta" })], NOT_READY);
+    await userEvent.click(await screen.findByRole("tab", { name: "Opportunity" }));
     expect(await screen.findByRole("region", { name: "Readiness and blockers" })).toHaveTextContent("0 of 2 pieces ready");
     expect(screen.getByText("Legacy / unknown · Paid · Meta Ads")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Edit campaign" }));
@@ -339,6 +341,7 @@ describe("campaign pages", () => {
     });
     rpc.mockResolvedValue({ data: NOT_READY, error: null });
     render(<CampaignExecutionPanel />);
+    await userEvent.click(await screen.findByRole("tab", { name: "Opportunity" }));
     const readiness = await screen.findByRole("region", { name: "Readiness and blockers" });
     expect(readiness).toHaveTextContent("Package v3");
     expect(readiness).toHaveTextContent("creative");
@@ -466,6 +469,7 @@ describe("readiness", () => {
   it("lists every requirement with the reason it is or is not met", async () => {
     show();
     await open();
+    await userEvent.click(await screen.findByRole("tab", { name: "Opportunity" }));
     expect(
       await screen.findByText("No page with any HTML in it is attached to this campaign."),
     ).toBeInTheDocument();
@@ -478,6 +482,7 @@ describe("readiness", () => {
     await userEvent.click(screen.getByRole("button", { name: "Action buttons" }));
     expect(screen.getByRole("button", { name: "Launch" })).toBeDisabled();
     // Why it is refused, where the requirements are listed.
+    await userEvent.click(await screen.findByRole("tab", { name: "Opportunity" }));
     expect(screen.getByRole("region", { name: "Readiness and blockers" }))
       .toHaveTextContent("0 of 2 pieces ready to distribute.");
   });
@@ -539,6 +544,7 @@ describe("campaign visibility", () => {
     fetchCampaignOrigins.mockResolvedValue(new Map());
     show([planned()]);
     await open();
+    await userEvent.click(await screen.findByRole("tab", { name: "Opportunity" }));
     expect(await screen.findByText(/No opportunity source is recorded/)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Winter full-arch push" })).toBeInTheDocument();
   });
@@ -1165,28 +1171,27 @@ describe("the plan review gate", () => {
   });
 
   it("approves the plan by id, and records an optional note", async () => {
-    const prompt = vi.spyOn(window, "prompt").mockReturnValue("Budget matches what we agreed.");
     rpc.mockResolvedValue({ data: null, error: null });
     show([planned()]);
     await userEvent.click(await screen.findByRole("button", { name: "Approve this plan" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Review note (optional)" }), "Budget matches what we agreed.");
+    await userEvent.click(screen.getByRole("button", { name: "Approve plan", exact: true }));
     await waitFor(() =>
       expect(rpc).toHaveBeenCalledWith("approve_campaign_plan_v6", {
         p_campaign_id: "camp-1",
         p_note: "Budget matches what we agreed.",
       }),
     );
-    prompt.mockRestore();
   });
 
   it("sends no note when none is given", async () => {
-    const prompt = vi.spyOn(window, "prompt").mockReturnValue("   ");
     rpc.mockResolvedValue({ data: null, error: null });
     show([planned()]);
     await userEvent.click(await screen.findByRole("button", { name: "Approve this plan" }));
+    await userEvent.click(screen.getByRole("button", { name: "Approve plan", exact: true }));
     await waitFor(() =>
       expect(rpc).toHaveBeenCalledWith("approve_campaign_plan_v6", { p_campaign_id: "camp-1" }),
     );
-    prompt.mockRestore();
   });
 
   it("shows an approved plan as approved, with its note", async () => {
@@ -1227,7 +1232,9 @@ describe("sweeping a plan into work", () => {
     show([approved({ campaign_kind: "standalone_organic", acquisition_mode: "organic",
       needs_landing_page: false, needs_sales_agent: false, needs_lead_magnet: false })]);
     await open();
-    await userEvent.click(await plan().findByRole("button", { name: "Generate Assets" }));
+    expect(plan().queryByRole("button", { name: "Generate campaign assets" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "Organic" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Generate campaign assets" }));
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("request_campaign_sweep_v6",
       { p_campaign_id: "camp-1" }));
     expect(rpc).not.toHaveBeenCalledWith("create_workflow_run", expect.anything());
