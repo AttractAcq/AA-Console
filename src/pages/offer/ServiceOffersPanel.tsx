@@ -1,4 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { OfferVersionContent } from "./OfferVersionContent";
 import { Link, useParams } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import type { Database, Json } from "../../types/database";
@@ -435,24 +436,14 @@ export function ServiceOffersPanel({ selectedOfferId }: { selectedOfferId: strin
           <h3 className="text-lg font-semibold">{selectedOffer.service_name}</h3>
           {selectedVersions.map((version) => {
             const signed = signoffs.some((signoff) => signoff.offer_version_id === version.id);
-            const margin = version.price_amount !== null && version.delivery_cost_estimate !== null
-              ? version.price_amount - version.delivery_cost_estimate : null;
             return <article key={version.id} className="rounded-xl border border-border bg-card p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="font-semibold">Version {version.version} · {signed ? "Approved" : "Draft"}</h4>
                 <span className="text-xs font-mono text-muted-foreground">{version.content_hash.slice(0, 16)}…</span>
               </div>
-              <p className="mt-3 text-sm">{version.promise}</p>
-              <p className="mt-2 text-sm text-muted-foreground">Audience: {version.audience}</p>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Price: {version.price_amount === null ? "Unknown" : `${version.price_amount} ${version.currency}`}
-                {margin !== null ? ` · Estimated gross contribution: ${margin} ${version.currency}` : ""}
-              </p>
-              <details className="mt-3 text-sm"><summary className="cursor-pointer">Inclusions, limits and claims</summary>
+              <OfferVersionContent version={version} />
+              <details className="mt-3 text-sm"><summary className="cursor-pointer">Claim evidence and rights</summary>
                 <div className="mt-2 space-y-2 whitespace-pre-wrap">
-                  <p>Included: {version.inclusions.join("; ") || "None specified"}</p>
-                  <p>Limits: {version.exclusions.join("; ") || "None specified"}</p>
-                  <pre className="overflow-auto rounded-lg bg-muted p-3 text-xs">{JSON.stringify(version.claims, null, 2)}</pre>
                   {Array.isArray(version.claims) && version.claims.filter(isClaim)
                     .filter((claim) => claim.kind === "general" || claim.kind === "quantified").map((claim, index) => {
                       const proof = proofs.find((item) => item.id === claim.proof_asset_id);
@@ -469,11 +460,6 @@ export function ServiceOffersPanel({ selectedOfferId }: { selectedOfferId: strin
                       </div>;
                     })}
                 </div>
-              </details>
-              <details className="mt-3 text-sm"><summary className="cursor-pointer">Value equation</summary>
-                {version.value_equation === null
-                  ? <p className="mt-2 text-muted-foreground">Legacy version; no structured value equation recorded.</p>
-                  : <pre className="mt-2 overflow-auto rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap">{JSON.stringify(version.value_equation, null, 2)}</pre>}
               </details>
               <div className="mt-4 flex gap-2">
                 {!signed && <Link to={`/clients/${clientId}/delivery/approval-inbox?tab=unified`}
