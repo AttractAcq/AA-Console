@@ -1175,7 +1175,7 @@ describe("the plan review gate", () => {
     show([planned()]);
     await userEvent.click(await screen.findByRole("button", { name: "Approve this plan" }));
     await userEvent.type(screen.getByRole("textbox", { name: "Review note (optional)" }), "Budget matches what we agreed.");
-    await userEvent.click(screen.getByRole("button", { name: "Approve plan", exact: true }));
+    await userEvent.click(screen.getByRole("button", { name: /^Approve plan$/ }));
     await waitFor(() =>
       expect(rpc).toHaveBeenCalledWith("approve_campaign_plan_v6", {
         p_campaign_id: "camp-1",
@@ -1188,7 +1188,7 @@ describe("the plan review gate", () => {
     rpc.mockResolvedValue({ data: null, error: null });
     show([planned()]);
     await userEvent.click(await screen.findByRole("button", { name: "Approve this plan" }));
-    await userEvent.click(screen.getByRole("button", { name: "Approve plan", exact: true }));
+    await userEvent.click(screen.getByRole("button", { name: /^Approve plan$/ }));
     await waitFor(() =>
       expect(rpc).toHaveBeenCalledWith("approve_campaign_plan_v6", { p_campaign_id: "camp-1" }),
     );
