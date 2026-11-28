@@ -357,7 +357,7 @@ describe("the question Live use existed to answer", () => {
     database({ offers: [offer()], versions: [version()], drift: [drift()] });
     show();
     await userEvent.click(await screen.findByRole("button", { name: "Show Garage conversion" }));
-    const detail = screen.getByRole("region", { name: "Garage conversion" });
+    const detail = screen.getByRole("dialog", { name: "Garage conversion" });
     expect(within(detail).getByText(/lead_magnet/)).toBeInTheDocument();
     expect(within(detail).getByText(/Cost guide/)).toBeInTheDocument();
     expect(within(detail).getByText(/Still downloadable/)).toBeInTheDocument();
@@ -365,6 +365,34 @@ describe("the question Live use existed to answer", () => {
 });
 
 describe("the detail", () => {
+  it("renders the generated offer in the preview and closes back to the table", async () => {
+    database({ offers: [offer()], versions: [version({
+      promise: "A finished proof sprint",
+      inclusions: ["On-site capture"],
+      value_equation: {
+        dream_outcome: "More predictable demand",
+        likelihood: "A working proof library",
+        time_delay: "One sprint",
+        effort_sacrifice: "One capture day",
+        delay_reduction_steps: ["Reuse existing footage"],
+        effort_reduction_steps: ["Review by WhatsApp"],
+        risk_reversal: "Delivery by the agreed date",
+        bonuses: [{ name: "Quote pack", value: "One link for follow-ups", delivery_limit: "One per sprint" }],
+      },
+    })] });
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Show Garage conversion" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Garage conversion" }));
+    for (const text of ["A finished proof sprint", "Value Equation", "Irresistible Offer Formula",
+      "More predictable demand", "A working proof library", "One sprint", "One capture day",
+      "Reuse existing footage", "Review by WhatsApp", "Delivery by the agreed date", "Quote pack"]) {
+      expect(dialog.getByText(text)).toBeInTheDocument();
+    }
+    await userEvent.click(dialog.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Show Garage conversion" })).toBeInTheDocument();
+  });
+
   it("shows the Strategy snapshot bound to a new main offer", async () => {
     database({ offers: [offer()], mainSources: [{ offer_id: "offer-1", strategy_hash: "a".repeat(64) }] });
     show();
