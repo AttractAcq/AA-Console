@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { DataTable } from "../DataTable";
 import { Panel } from "../Panel";
@@ -32,6 +32,34 @@ export type IndexColumn<T> = {
   cell: (item: T) => ReactNode;
 };
 
+function IndexDetailDialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    if (typeof element.showModal !== "function") {
+      element.setAttribute("open", "");
+      return;
+    }
+    element.showModal();
+    return () => element.close();
+  }, []);
+
+  return (
+    <dialog ref={dialog} aria-labelledby={titleId}
+      onCancel={(event) => { event.preventDefault(); close(); }}
+      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-4xl overflow-auto rounded-xl border border-border bg-card p-0 text-card-foreground backdrop:bg-black/50">
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-border bg-card px-5 py-4">
+        <h2 id={titleId} className="text-lg font-semibold">{title}</h2>
+        <button type="button" onClick={close} className="rounded-md border border-border px-3 py-1 text-sm">Close</button>
+      </div>
+      <div className="p-5">{children}</div>
+    </dialog>
+  );
+}
+
 export function IndexDetail<T extends { id: string }>({
   title,
   items,
@@ -43,6 +71,7 @@ export function IndexDetail<T extends { id: string }>({
   paramKey,
   detail,
   rowActions,
+  detailPresentation = "inline",
   emptyLabel,
   action,
   /** What the right-hand side says before anything is chosen. */
@@ -55,6 +84,7 @@ export function IndexDetail<T extends { id: string }>({
   columns: readonly IndexColumn<T>[];
   paramKey: string;
   detail: (item: T) => ReactNode;
+  detailPresentation?: "inline" | "dialog";
   rowActions?: (item: T) => ReactNode;
   emptyLabel: string;
   action?: ReactNode;
@@ -86,6 +116,7 @@ export function IndexDetail<T extends { id: string }>({
         <button
           type="button"
           onClick={() => show(item.id === openId ? null : item.id)}
+          aria-haspopup={detailPresentation === "dialog" ? "dialog" : undefined}
           aria-expanded={item.id === openId}
           aria-label={`${item.id === openId ? "Hide" : "Show"} ${nameOf(item)}`}
           className="text-left font-medium text-brand-strong underline-offset-2 hover:underline"
@@ -106,7 +137,11 @@ export function IndexDetail<T extends { id: string }>({
         <DataTable columns={headers} emptyLabel={emptyLabel} rows={rows} />
       </Panel>
 
-      {open ? (
+      {open && detailPresentation === "dialog" ? (
+        <IndexDetailDialog key={open.id} title={nameOf(open)} close={() => show(null)}>
+          {detail(open)}
+        </IndexDetailDialog>
+      ) : open ? (
         <Panel
           title={nameOf(open)}
           action={
@@ -122,7 +157,7 @@ export function IndexDetail<T extends { id: string }>({
           {detail(open)}
         </Panel>
       ) : (
-        items.length > 0 && (
+        detailPresentation === "inline" && items.length > 0 && (
           <p className="px-1 text-sm text-muted-foreground">{unselectedLabel}</p>
         )
       )}
