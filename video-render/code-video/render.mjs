@@ -1,0 +1,94 @@
+import { spawn } from "node:child_process";
+import { link, mkdtemp, readFile, realpath, rm, stat } from "node:fs/promises";
+import { basename, dirname, extname, join, resolve } from "node:path";
+import { pipeline } from "node:stream/promises";
+import { pathToFileURL } from "node:url";
+import { chromium } from "playwright";
+import { compileTimeline } from "./timeline.mjs";
+import { markup, mountStage } from "./stage.mjs";
+
+const types = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp" };
+const maxAssetBytes = 16 * 1024 * 1024;
+
+async function loadAssets(timeline, folder) {
+  const directory = await realpath(folder);
+  const assets = {};
+  let totalBytes = 0;
+  for (const name of new Set(timeline.scenes.map((scene) => scene.asset).filter(Boolean))) {
+    const file = join(directory, name);
+    if (await realpath(file) !== file) throw new Error(`Asset symlinks are unsupported: ${name}.`);
+    const info = await stat(file);
+    totalBytes += info.size;
+    if (!info.isFile() || info.size > maxAssetBytes || totalBytes > 64 * 1024 * 1024) {
+      throw new Error(`Image asset budget exceeded at ${name}.`);
+    }
+    const bytes = await readFile(file);
+    assets[name] = `data:${types[extname(name).toLowerCase()]};base64,${bytes.toString("base64")}`;
+  }
+  return assets;
+}
+
+async function* capture(page, timeline) {
+  for (let frame = 0; frame < timeline.totalFrames; frame++) {
+    await page.evaluate((index) => globalThis.seekVideoFrame(index), frame);
+    yield await page.screenshot({ type: "jpeg", quality: 94 });
+  }
+}
+
+async function encode(page, timeline, output, audio) {
+  const args = ["-hide_banner", "-loglevel", "error", "-f", "image2pipe", "-framerate",
+    String(timeline.fps), "-c:v", "mjpeg", "-i", "pipe:0"];
+  if (audio) args.push("-protocol_whitelist", "file,pipe", "-i", audio, "-map", "0:v:0", "-map", "1:a:0", "-af", "apad",
+    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest");
+  args.push("-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p",
+    "-movflags", "+faststart", output);
+  const ffmpeg = spawn(process.env.FFMPEG_PATH ?? "ffmpeg", args, { stdio: ["pipe", "ignore", "inherit"] });
+  const done = new Promise((accept, reject) => {
+    ffmpeg.once("error", reject);
+    ffmpeg.once("close", (code) => code === 0 ? accept() : reject(new Error(`FFmpeg exited with code ${code}.`)));
+  });
+  try {
+    await Promise.all([pipeline(capture(page, timeline), ffmpeg.stdin), done]);
+  } catch (error) {
+    ffmpeg.kill();
+    await done.catch(() => {});
+    throw error;
+  }
+}
+
+export async function renderVideo({ plan, profile, output, audio }) {
+  const timeline = compileTimeline(JSON.parse(await readFile(plan, "utf8")), profile);
+  const assets = await loadAssets(timeline, dirname(resolve(plan)));
+  const destination = resolve(output);
+  if (extname(destination) !== ".mp4") throw new Error("Output must use the .mp4 extension.");
+  const temporary = await mkdtemp(join(dirname(destination), ".code-video-"));
+  let browser;
+  try {
+    browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+    const page = await browser.newPage({
+      viewport: { width: timeline.width, height: timeline.height },
+      deviceScaleFactor: 1,
+      serviceWorkers: "block",
+    });
+    await page.route("**/*", (route) => route.abort());
+    await page.setContent(markup);
+    await page.evaluate(mountStage, { timeline, assets });
+    const candidate = join(temporary, basename(destination));
+    await encode(page, timeline, candidate, audio ? resolve(audio) : null);
+    await link(candidate, destination);
+    return timeline;
+  } finally {
+    try {
+      await browser?.close();
+    } finally {
+      await rm(temporary, { recursive: true, force: true });
+    }
+  }
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const [plan, profile, output, audio] = process.argv.slice(2);
+  if (!plan || !profile || !output) throw new Error("Usage: node render.mjs PLAN.json social|motion OUTPUT.mp4 [MIXED_AUDIO]");
+  const result = await renderVideo({ plan, profile, output, audio });
+  console.log(`Rendered ${result.width} × ${result.height} at ${result.fps} fps (${result.totalFrames} frames).`);
+}
