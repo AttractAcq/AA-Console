@@ -19,7 +19,23 @@ select set_config('request.jwt.claims',
 select public.set_campaign_content_spec_v7('cccccccc-cccc-4ccc-8ccc-cccccccccccc',
   '[{"route":"organic","platform":"instagram","media_type":"image","content_format":"single"}]'::jsonb);
 select public.set_campaign_magnet_requirement_v7('cccccccc-cccc-4ccc-8ccc-cccccccccccc',true);
-select public.approve_campaign_plan_v6('cccccccc-cccc-4ccc-8ccc-cccccccccccc');
+do $request$
+declare cid uuid:='cccccccc-cccc-4ccc-8ccc-cccccccccccc'; jid uuid;
+begin
+  begin
+    perform public.request_campaign_magnet_build_v12(cid);
+    raise exception 'An unapproved magnet build was queued';
+  exception when check_violation then
+    if sqlerrm not like '%not been reviewed%' then raise; end if;
+  end;
+  perform public.approve_campaign_plan_v6(cid);
+  jid:=public.request_campaign_magnet_build_v12(cid);
+  if not exists(select 1 from public.agent_jobs j join public.client_campaigns c on c.id=j.input_id
+    where j.id=jid and j.agent_key='campaign_sweep' and j.client_id=c.client_id
+      and j.params->>'scope'='lead_magnet'
+      and j.params->>'plan_fingerprint'=c.plan_approved_fingerprint)
+  then raise exception 'Magnet-only job did not bind the approved plan'; end if;
+end $request$;
 select set_config('request.jwt.claim.role','service_role',true);
 select set_config('request.jwt.claims','{"role":"service_role"}',true);
 
@@ -34,7 +50,7 @@ begin
   select id into rid from public.create_workflow_run(client,'campaign_sweep',
     'v7.magnet.fixture','magnet-producer-fixture',
     jsonb_build_object('plan_fingerprint',(select public.campaign_plan_fingerprint(c)
-      from public.client_campaigns c where c.id=cid),'needs_lead_magnet',true),
+      from public.client_campaigns c where c.id=cid),'needs_lead_magnet',true,'scope','lead_magnet'),
     now()+interval '1 day',cid);
   select * into d from public.ensure_campaign_magnet_draft_v7(cid,rid);
   select id into sid from public.add_workflow_agent_step(rid,'conversion_lead_magnet','{}',

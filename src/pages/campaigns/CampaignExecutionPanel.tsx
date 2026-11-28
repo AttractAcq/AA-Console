@@ -600,6 +600,20 @@ function CampaignExecutionPanelContent() {
    * The runtime composes it, and re-checks the approval first, because
    * correcting a plan withdraws it.
    */
+  const buildCampaignMagnet = async (campaign: Campaign) => {
+    if (busy) return;
+    setBusy(true);
+    setProblem(null);
+    const { error } = await supabase.rpc("request_campaign_magnet_build_v12", { p_campaign_id: campaign.id });
+    setBusy(false);
+    if (error) {
+      setProblem(error.message);
+      return;
+    }
+    setNotice("Lead magnet production queued. Refresh this tab to see the file when it is ready.");
+    void refresh();
+  };
+
   const sweep = async (campaign: Campaign) => {
     setBusy(true);
     setProblem(null);
@@ -1035,7 +1049,16 @@ function CampaignExecutionPanelContent() {
               <CampaignConversionWork clientId={clientId} campaignId={c.id}
                 needsPage={false} needsAgent={false} needsMagnet visibleModule="magnet" />
               <section className="space-y-4 py-4" aria-label="Campaign lead magnet studio">
-                {assetGeneration}
+                <div className="rounded-lg border border-border bg-card p-4">
+                  <h3 className="font-semibold">Build this campaign’s lead magnet</h3>
+                  <p className="my-2 text-sm text-muted-foreground">
+                    The campaign plan defines the magnet’s objective and audience. Approve that plan before building the file.
+                  </p>
+                  {c.plan_approved_at ? <Button disabled={busy || sweeping.has(c.id)}
+                    onClick={() => void buildCampaignMagnet(c)}>Build lead magnet</Button>
+                    : <button type="button" className={buttonClass}
+                        onClick={() => setV2TabSelection({ campaignId, tab: "plan" })}>Review campaign plan</button>}
+                </div>
                 <LeadMagnetStudioPanel key={c.id} campaignId={c.id} />
               </section>
             </>}

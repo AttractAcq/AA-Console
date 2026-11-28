@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import Markdown from "react-markdown";
 
 import { Button } from "../../components/Button";
 import { DataTable } from "../../components/DataTable";
@@ -199,7 +200,7 @@ export function LeadMagnetStudioPanel({ campaignId }: { campaignId?: string } = 
         items={visibleMagnets}
         nameOf={(magnet) => magnet.name}
         emptyLabel={loading ? "Loading magnets…" : campaignId
-          ? "No magnet is linked yet. Start production with Generate campaign assets in Paid or Organic, then refresh here."
+          ? "No magnet is linked yet. Use Build lead magnet to queue this campaign’s file, then refresh here."
           : "No magnets yet — start with what the client already gives people"}
         unselectedLabel="Choose a magnet to see its versions and decide on them."
         action={campaignId
@@ -638,8 +639,18 @@ function MagnetDetail({
 
 function MagnetFilePreview({ version }: { version: LeadMagnetVersion }) {
   const [open, setOpen] = useState(false);
-  const [preview, setPreview] = useState<{ kind: "html" | "text"; content: string } | null>(null);
+  const [preview, setPreview] = useState<{ kind: "html" | "markdown" | "text"; content: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const [pdfFile, setPdfFile] = useState<Blob | null>(null);
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!pdfFile) return;
+    const url = URL.createObjectURL(pdfFile);
+    setPdfUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [pdfFile]);
 
   const loadPreview = async () => {
     setOpen(true);
@@ -648,26 +659,41 @@ function MagnetFilePreview({ version }: { version: LeadMagnetVersion }) {
       const file = await readVerifiedMagnetFile(version.storage_path, version.content_sha256, version.file_bytes);
       const path = version.storage_path.toLowerCase();
       const html = path.endsWith(".html") || path.endsWith(".htm") || file.type === "text/html";
-      const text = path.endsWith(".md") || path.endsWith(".txt") || file.type.startsWith("text/");
-      if (!html && !text) {
-        setError("Inline preview is available for HTML and text files. Use Download to open this file.");
+      if (file.type === "application/pdf" || path.endsWith(".pdf")) {
+        if (await file.slice(0, 5).text() !== "%PDF-") throw new Error("The verified file is not a PDF.");
+        setPdfFile(new Blob([file], { type: "application/pdf" }));
         return;
       }
-      setPreview({ kind: html ? "html" : "text", content: await file.text() });
+      const markdown = path.endsWith(".md") || file.type === "text/markdown";
+      const text = markdown || path.endsWith(".txt") || file.type.startsWith("text/");
+      if (!html && !text) {
+        setError("Inline preview is available for PDF, HTML, Markdown and text files. Use Download to open this file.");
+        return;
+      }
+      setPreview({ kind: html ? "html" : markdown ? "markdown" : "text", content: await file.text() });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to read the file.");
     }
   };
 
   return <div className="mt-4 space-y-2">
-    <Button onClick={() => { if (open) setOpen(false); else if (preview) setOpen(true); else void loadPreview(); }}>
+    <Button onClick={() => { if (open) setOpen(false); else if (preview || pdfFile) setOpen(true); else void loadPreview(); }}>
       {open ? "Hide file preview" : "Preview exact file"}
     </Button>
     {open && (error ? <p role="alert" className="text-sm">{error}</p>
+      : pdfUrl ? <div className="space-y-2">
+        <a href={pdfUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-brand-strong underline">Open verified PDF</a>
+        <iframe title={`Lead magnet PDF version ${version.version}`} sandbox="" src={pdfUrl}
+          className="h-96 w-full rounded border border-border bg-white" />
+      </div>
       : !preview ? <p role="status" className="text-sm">Verifying file…</p>
       : preview.kind === "html" ? <iframe title={`Lead magnet version ${version.version}`}
         sandbox="" referrerPolicy="no-referrer" className="h-96 w-full rounded border border-border bg-white"
         srcDoc={`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">${preview.content}`} />
-        : <div className="whitespace-pre-wrap break-words rounded border border-border p-3 text-sm">{preview.content}</div>)}
+        : preview.kind === "markdown"
+          ? <div className="space-y-3 break-words rounded border border-border p-3 text-sm [&_h1]:text-xl [&_h2]:text-lg [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5">
+            <Markdown skipHtml disallowedElements={["img", "a"]} unwrapDisallowed>{preview.content}</Markdown>
+          </div>
+          : <div className="whitespace-pre-wrap break-words rounded border border-border p-3 text-sm">{preview.content}</div>)}
   </div>;
 }

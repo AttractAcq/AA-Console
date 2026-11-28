@@ -1240,6 +1240,16 @@ describe("sweeping a plan into work", () => {
     expect(rpc).not.toHaveBeenCalledWith("create_workflow_run", expect.anything());
   });
 
+  it("queues only the campaign magnet from the Lead Magnet tab", async () => {
+    show([approved({ campaign_kind: "standalone_organic", acquisition_mode: "organic",
+      needs_lead_magnet: true })]);
+    await open();
+    await userEvent.click(screen.getByRole("tab", { name: "Lead Magnet" }));
+    await userEvent.click(screen.getByRole("button", { name: "Build lead magnet" }));
+    expect(rpc).toHaveBeenCalledWith("request_campaign_magnet_build_v12", { p_campaign_id: "camp-1" });
+    expect(rpc).not.toHaveBeenCalledWith("request_campaign_sweep_v6", expect.anything());
+  });
+
   it("will not sweep an unreviewed plan, and says why", async () => {
     // A sweep is the moment a plan becomes work, so 309's gate is exactly what
     // it has to respect. The button says so rather than letting a person press

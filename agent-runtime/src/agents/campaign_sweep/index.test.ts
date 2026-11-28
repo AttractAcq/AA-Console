@@ -4,7 +4,7 @@ import { runCampaignSweepJob } from "./index.js";
 vi.mock("../../queue.js", () => ({ appendEvent: vi.fn(async () => undefined) }));
 
 describe("campaign sweep uses planned ideas", () => {
-  it("binds exact ideas, route work and dependent conversion drafts", async () => {
+  it.each([false, true])("composes the approved scope (magnet-only: %s)", async (magnetOnly) => {
     const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
     const campaign = {
       id: "campaign-1", client_id: "client-1", name: "Campaign", acquisition_mode: "both",
@@ -22,7 +22,8 @@ describe("campaign sweep uses planned ideas", () => {
       ] };
     const sb = {
       from: (table: string) => {
-        const query = { select: () => query, eq: () => query,
+        const query = { select: () => query, eq: () => query, neq: () => query,
+          limit: async () => ({ data: [], error: null }),
           maybeSingle: async () => ({ data: table === "client_campaigns" ? campaign
             : table === "campaign_content_spec_versions_v7" ? spec : null, error: null }) };
         return query;
@@ -50,12 +51,22 @@ describe("campaign sweep uses planned ideas", () => {
       },
     } as unknown as Parameters<typeof runCampaignSweepJob>[0];
     const job = { id: "job-1", client_id: "client-1", input_table: "client_campaigns",
-      input_id: "campaign-1" } as Parameters<typeof runCampaignSweepJob>[3];
+      input_id: "campaign-1",
+      params: magnetOnly ? { scope: "lead_magnet", plan_fingerprint: "fingerprint-1" } : null } as Parameters<typeof runCampaignSweepJob>[3];
     const result = await runCampaignSweepJob(sb, {} as Parameters<typeof runCampaignSweepJob>[1],
       {} as Parameters<typeof runCampaignSweepJob>[2],
       job, Date.now() + 60_000);
     expect(result).toMatchObject({ ok: true });
     const steps = calls.filter((call) => call.name === "add_workflow_agent_step");
+    if (magnetOnly) {
+      expect(steps.map((step) => step.args.p_step_key)).toEqual(["conversion_lead_magnet"]);
+      expect(calls.find((call) => call.name === "create_workflow_run")?.args.p_input_snapshot)
+        .toMatchObject({ scope: "lead_magnet", plan_fingerprint: "fingerprint-1" });
+      expect(calls.some((call) => call.name === "ensure_campaign_conversion_drafts_v7")).toBe(false);
+      expect(calls.some((call) => call.name === "ensure_campaign_route_packages_v7")).toBe(false);
+      expect(calls.at(-1)?.name).toBe("seal_workflow_run");
+      return;
+    }
     expect(steps.map((step) => step.args.p_step_key)).toEqual([
       "piece1_brief", "piece1_create", "piece1_motion", "piece1_edit",
       "piece2_brief", "piece2_create", "conversion_page", "conversion_sales_agent",
