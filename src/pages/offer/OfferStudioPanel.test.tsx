@@ -222,7 +222,7 @@ describe("the source-first Build path", () => {
     })], proofs: [{ id: proofId, title: "Garage handover", claim: "Completed within the agreed period",
       evidence: "Signed handover note", usage_rights: "approved", expires_on: null }] });
     show("build", "/?tab=build&offer=offer-1");
-    await userEvent.click(await screen.findByText("Inclusions, limits and claims"));
+    await userEvent.click(await screen.findByText("Claim evidence and rights"));
     expect(screen.getAllByText("Proof: Garage handover")).toHaveLength(2);
     expect(screen.getAllByText("Evidence: Signed handover note")).toHaveLength(2);
     expect(screen.getByText("The linked proof record is unavailable for this client.")).toBeInTheDocument();
