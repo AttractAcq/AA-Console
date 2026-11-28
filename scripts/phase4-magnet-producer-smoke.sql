@@ -12,6 +12,9 @@ insert into public.client_campaigns(id,client_id,name,brief,acquisition_mode,run
 values ('cccccccc-cccc-4ccc-8ccc-cccccccccccc',
   'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','Magnet campaign','Fixture',
   'organic',true,false,1,1,0,now());
+insert into public.agent_jobs(agent_key,client_id,input_table,input_id,status,completed_at)
+values ('campaign_plan','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','client_campaigns',
+  'cccccccc-cccc-4ccc-8ccc-cccccccccccc','completed',now());
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
 select set_config('request.jwt.claims',
