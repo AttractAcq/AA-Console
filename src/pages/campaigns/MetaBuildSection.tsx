@@ -192,13 +192,13 @@ export function MetaBuildSection({
   const template = templateFor(campaign.template);
   const checks = [
     {
-      label: "Template points at a page",
+      label: "Meta ad destination template",
       met: template?.destination === "page",
       detail: template
         ? template.destination === "page"
           ? `${template.code} · ${template.name}`
           : `${template.code} sends people to ${template.destination.replace("_", " ")}, which cannot be built yet.`
-        : "No template. Pick one when planning the campaign.",
+        : "No template selected. Opportunity campaigns can select one in the campaign plan. The template tells the ad where to send visitors.",
     },
     {
       label: "Daily budget and countries",

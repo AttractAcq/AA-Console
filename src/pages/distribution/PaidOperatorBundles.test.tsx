@@ -68,7 +68,7 @@ it("shows only the selected campaign's operator pack inside Campaign Factory", a
 
 it("requires an exact reviewed package and operator instructions before freezing", async () => {
   render(<PaidOperatorBundles clientId="client-1" platform="meta" />);
-  const freeze = screen.getByRole("button", { name: "Freeze operator bundle" });
+  const freeze = screen.getByRole("button", { name: "Add operator bundle" });
   expect(freeze).toBeDisabled();
   await screen.findByRole("option", { name: /Local offer · v1/ });
   await userEvent.selectOptions(screen.getByLabelText("Reviewed campaign package"), "package-1");
@@ -85,7 +85,7 @@ it("requires an exact reviewed package and operator instructions before freezing
 it("requires a Google keyword research task in the exact operator packet", async () => {
   rows.client_campaigns = [{ id: "campaign-1", name: "Local offer", paid_platform: "google" }];
   render(<PaidOperatorBundles clientId="client-1" platform="google" />);
-  const freeze = screen.getByRole("button", { name: "Freeze operator bundle" });
+  const freeze = screen.getByRole("button", { name: "Add operator bundle" });
   await screen.findByRole("option", { name: /Local offer · v1/ });
   await userEvent.selectOptions(screen.getByLabelText("Reviewed campaign package"), "package-1");
   await userEvent.type(screen.getByLabelText("Paid operator"), "Paid manager");

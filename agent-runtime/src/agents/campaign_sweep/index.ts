@@ -92,6 +92,12 @@ export async function runCampaignSweepJob(
     return { ok: false, retryable: false, failureMessage: "That campaign belongs to another client." };
   }
 
+  const magnetOnly = job.params?.scope === "lead_magnet";
+  if (magnetOnly && (!c.needs_lead_magnet || c.acquisition_mode === "legacy"
+    || job.params?.plan_fingerprint !== c.plan_approved_fingerprint)) {
+    return { ok: false, retryable: false, failureMessage: "The reviewed campaign magnet plan changed." };
+  }
+
   // Pre-v7 approved route plans have no spec. Their original image sweep
   // remains readable and runnable; every newly approved route plan has a spec.
   let pieces: SweepPiece[] | undefined;
@@ -149,7 +155,7 @@ export async function runCampaignSweepJob(
   // 308's columns are nought for legacy by design.
   const organicCount = c.acquisition_mode === "legacy" ? c.content_count : c.organic_content_count;
   const paidCount = c.acquisition_mode === "legacy" ? 0 : c.paid_content_count;
-  const steps = sweepSteps({
+  const steps = magnetOnly ? [] : sweepSteps({
     organicCount,
     paidCount,
     platform: platform ?? "instagram",
@@ -157,7 +163,7 @@ export async function runCampaignSweepJob(
     pieces,
     plannedIdeaIds,
   });
-  if (steps.length === 0) {
+  if (!magnetOnly && steps.length === 0) {
     return {
       ok: false,
       retryable: false,
@@ -200,6 +206,7 @@ export async function runCampaignSweepJob(
       needs_landing_page: c.needs_landing_page,
       needs_sales_agent: c.needs_sales_agent,
       ...(c.needs_lead_magnet ? { needs_lead_magnet: true } : {}),
+      ...(magnetOnly ? { scope: "lead_magnet" } : {}),
     },
     p_deadline_at: priorRun?.deadline_at ?? new Date(Date.now() + DEADLINE_HOURS * 3_600_000).toISOString(),
     p_campaign_id: c.id,
@@ -229,7 +236,7 @@ export async function runCampaignSweepJob(
   // Every route-aware piece gets a durable work record before the graph is
   // sealed. A retried composer sees the same package/version and the work-item
   // RPC rejects any changed input under the same identity.
-  if (c.acquisition_mode !== "legacy") {
+  if (!magnetOnly && c.acquisition_mode !== "legacy") {
     const { data: packageRows, error: packageError } = await sb.rpc(
       "ensure_campaign_route_packages_v7", { p_campaign_id: c.id, p_run_id: runId },
     );
@@ -318,7 +325,15 @@ export async function runCampaignSweepJob(
       });
       if (agentBindError) throw new Error(`Could not bind sales-agent work: ${agentBindError.message}`);
     }
-    if (c.needs_lead_magnet) {
+  }
+  let magnetStepCount = 0;
+  if (c.acquisition_mode !== "legacy" && c.needs_lead_magnet) {
+    // A later full sweep keeps the dedicated magnet and its exact review history.
+    const { data: existing, error: existingError } = await sb.from("campaign_magnet_drafts_v7")
+      .select("run_id").eq("client_id", c.client_id).eq("campaign_id", c.id)
+      .eq("plan_fingerprint", c.plan_approved_fingerprint).neq("run_id", runId).limit(1);
+    if (existingError) throw new Error(`Could not check existing magnet work: ${existingError.message}`);
+    if (!existing?.length) {
       const { data: magnetDraft, error: magnetError } = await sb.rpc("ensure_campaign_magnet_draft_v7", {
         p_campaign_id: c.id, p_run_id: runId,
       });
@@ -331,13 +346,14 @@ export async function runCampaignSweepJob(
         p_input_id: m.magnet_id, p_input_params: {}, p_input_from_step_key: null,
       });
       if (magnetStepError) throw new Error(`Could not add magnet production step: ${magnetStepError.message}`);
+      magnetStepCount = 1;
     }
   }
   const { error: sealError } = await sb.rpc("seal_workflow_run", { p_run_id: runId });
   if (sealError) throw new Error(`Could not seal the campaign sweep: ${sealError.message}`);
 
-  const totalSteps = steps.length + (c.acquisition_mode !== "legacy"
-    ? Number(c.needs_landing_page) + Number(c.needs_sales_agent) + Number(c.needs_lead_magnet) : 0);
+  const totalSteps = steps.length + magnetStepCount + (!magnetOnly && c.acquisition_mode !== "legacy"
+    ? Number(c.needs_landing_page) + Number(c.needs_sales_agent) : 0);
 
   await appendEvent(
     sb,

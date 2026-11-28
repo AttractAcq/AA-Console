@@ -141,7 +141,7 @@ export function CampaignSweepWork({ clientId, campaignId, route }: {
     {error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}
     {notice && <p role="status" className="mt-2 text-xs">{notice}</p>}
     {loading && <p className="mt-2 text-xs text-muted-foreground">Loading work…</p>}
-    {!loading && !error && !visiblePieces.length && <p className="mt-2 text-xs text-muted-foreground">No production pieces have been swept into the current route packages.</p>}
+    {!loading && !error && !visiblePieces.length && <p className="mt-2 text-xs text-muted-foreground">No production jobs are recorded for the current route packages. Approve the plan, then generate campaign assets to queue work.</p>}
     {visiblePieces.length > 0 && <ol className="mt-3 space-y-3">{visiblePieces.map(({ work, route, version, steps, counts }) => {
       const blocked = steps.filter((step) => step.status === "blocked" || step.status === "failed");
       const shownState = work.effective_state ?? work.state;

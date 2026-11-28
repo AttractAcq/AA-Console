@@ -283,6 +283,7 @@ function CampaignExecutionPanelContent() {
   const [v2TabSelection, setV2TabSelection] = useState({ campaignId, tab: "plan" });
   const v2Tab = v2TabSelection.campaignId === campaignId ? v2TabSelection.tab : "plan";
   const metaToolsOpen = metaToolsOpenFor === campaignId;
+  const [planReview, setPlanReview] = useState<{ campaign: Campaign; note: string; error?: string } | null>(null);
   const [confirmAction, setConfirmAction] = useState<{ campaign: Campaign; kind: "archive" | "delete" | "plan" | "launch" | "clone" } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -570,8 +571,8 @@ function CampaignExecutionPanelContent() {
    * screen -- it records a decision about a specific plan, and correcting the
    * plan afterwards withdraws it.
    */
-  const approvePlan = async (campaign: Campaign) => {
-    const note = window.prompt("Anything to record about this plan? (optional)") ?? null;
+  const approvePlan = async (campaign: Campaign, note: string) => {
+    if (busy) return;
     setBusy(true);
     setProblem(null);
     const { error } = await supabase.rpc("approve_campaign_plan_v6", {
@@ -580,11 +581,13 @@ function CampaignExecutionPanelContent() {
     });
     setBusy(false);
     if (error) {
-      setProblem(error.message);
+      setPlanReview((review) => review && { ...review, error: error.message });
       return;
     }
     setNotice(`Plan approved for "${campaign.name}". The agents can build from it now.`);
+    setPlanReview(null);
     void refresh();
+    void packageState.refresh();
   };
 
   /**
@@ -597,6 +600,20 @@ function CampaignExecutionPanelContent() {
    * The runtime composes it, and re-checks the approval first, because
    * correcting a plan withdraws it.
    */
+  const buildCampaignMagnet = async (campaign: Campaign) => {
+    if (busy) return;
+    setBusy(true);
+    setProblem(null);
+    const { error } = await supabase.rpc("request_campaign_magnet_build_v12", { p_campaign_id: campaign.id });
+    setBusy(false);
+    if (error) {
+      setProblem(error.message);
+      return;
+    }
+    setNotice("Lead magnet production queued. Refresh this tab to see the file when it is ready.");
+    void refresh();
+  };
+
   const sweep = async (campaign: Campaign) => {
     setBusy(true);
     setProblem(null);
@@ -806,6 +823,28 @@ function CampaignExecutionPanelContent() {
               ["sales-agent", "Sales Agent"], ...(c.paid_platform === "meta" ? [["meta-ads", "Meta Ads"]] as Array<[string, string]> : []),
               ["launch", "Launch state"]]
               : [["plan", "Plan"], ["content", "Content"], ["launch", "Launch state"]];
+          const assetGeneration = c.built_at && (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-4">
+                  <div>
+                    <p className="text-sm font-medium">{c.campaign_kind ? "Generate campaign assets" : "Sweep into work"}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {c.plan_approved_at === null
+                        ? "Approve the plan first. Generation uses the reviewed routes, formats and counts."
+                        : sweeping.has(c.id)
+                          ? "A sweep of this campaign is queued. One at a time, so two sweeps cannot compose the same steps twice."
+                          : `Prepares ${c.content_count} ${c.content_count === 1 ? "piece" : "pieces"} of planned content${c.campaign_kind && contentSpec ? ` (${contentSpec.map((piece) => `${piece.route} ${piece.platform} ${piece.media_type} ${piece.content_format}`).join("; ")})` : ""}${c.needs_landing_page ? ", a page" : ""}${c.needs_sales_agent ? ", a sales agent" : ""}${c.needs_lead_magnet ? ", and a lead magnet PDF" : ""}. Each output stops for review before public use.`}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className={buttonClass}
+                    disabled={busy || c.plan_approved_at === null || sweeping.has(c.id)}
+                    onClick={() => void sweep(c)}
+                  >
+                    {sweeping.has(c.id) ? "Sweeping…" : c.campaign_kind ? "Generate campaign assets" : "Sweep into work"}
+                  </button>
+                </div>
+              );
           return <div key={c.id}>
             <section className="rounded-lg border border-border bg-card p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -815,6 +854,37 @@ function CampaignExecutionPanelContent() {
                   </p></div>
                 <button type="button" className={buttonClass} onClick={() => setEditing(c)}>Edit campaign</button>
               </div>
+              <dl className="mt-4 grid gap-4 border-t border-border pt-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                <div><dt className="text-muted-foreground">Brief</dt><dd className="whitespace-pre-wrap">{c.brief}</dd></div>
+                <div><dt className="text-muted-foreground">Objective</dt><dd>{c.objective ?? "Awaiting plan"}</dd></div>
+                <div><dt className="text-muted-foreground">Offer</dt><dd>{c.offer_summary ?? "—"}</dd></div>
+                <div><dt className="text-muted-foreground">Budget</dt><dd>{c.budget == null ? "—" : c.budget.toLocaleString()}</dd></div>
+                <div><dt className="text-muted-foreground">Template</dt><dd>{c.template ?? "—"}</dd></div>
+                <div><dt className="text-muted-foreground">Dates</dt><dd>{c.starts_on ?? "—"} to {c.ends_on ?? "—"}</dd></div>
+              </dl>
+            </section>
+            <div className="mt-6 flex flex-wrap gap-1 border-b border-border" role="tablist" aria-label="Campaign sections">
+              {([["overview", "Overview"], ["opportunity", "Opportunity"], ...tabs] as Array<[string, string]>).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={v2Tab === id} onClick={() => setV2TabSelection({ campaignId, tab: id })} className={cn("border-b-2 px-4 py-2 text-sm", v2Tab === id ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>{label}</button>)}
+            </div>
+            {v2Tab === "overview" && <section className="space-y-4 py-4" aria-label="Launch checklist">
+              <h3 className="font-semibold">Jobs to do before launch</h3>
+              {reqs.some((check) => !check.met) ? <ul className="space-y-2">
+                {reqs.filter((check) => !check.met).map((check) => <li key={check.requirement}
+                  className="rounded-md border border-border bg-card p-3 text-sm">{check.detail || check.requirement}</li>)}
+              </ul> : <p className="text-sm text-muted-foreground">{reqs.length ? "All listed artifact checks are complete." : "Readiness checks are unavailable."}</p>}
+            {clientId && !c.campaign_kind && c.acquisition_mode !== "legacy" &&
+              <CampaignPackageReadiness campaignId={c.id} clientId={clientId} />}
+            {clientId && !c.campaign_kind && c.acquisition_mode !== "legacy" &&
+              <CampaignSweepWork clientId={clientId} campaignId={c.id} />}
+            {clientId && !c.campaign_kind && c.acquisition_mode !== "legacy"
+              && (c.needs_landing_page || c.needs_sales_agent || c.needs_lead_magnet) &&
+              <CampaignConversionWork clientId={clientId} campaignId={c.id}
+                needsPage={c.needs_landing_page} needsAgent={c.needs_sales_agent}
+                needsMagnet={c.needs_lead_magnet} />}
+              {launchDue.get(c.id) && <CampaignLaunchGate due={launchDue.get(c.id)!} />}
+            </section>}
+            {v2Tab === "opportunity" && <section className="space-y-4 py-4" aria-label="Campaign opportunity">
+              <h3 className="font-semibold">Campaign opportunity</h3>
               {/* Why this campaign exists, where something says so. Read from
                   the opportunity as it stands now rather than copied at
                   creation: a campaign built on something since paused should
@@ -850,7 +920,7 @@ function CampaignExecutionPanelContent() {
               {originsState === "ready" && !origins.has(c.id) && (
                 <p className="mt-3 rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
                   {c.campaign_kind?.startsWith("standalone_")
-                    ? "Standalone campaign. No market opportunity is required; any selected offer version is rechecked before production."
+                    ? "Standalone campaign. To link a market opportunity, choose Opportunity campaign when creating a campaign, then select an approved opportunity and its signed secondary offer."
                     : "No opportunity source is recorded for this campaign. It remains readable, but a new plan revision or route clone needs an approved opportunity and signed secondary offer."}
                 </p>
               )}
@@ -859,42 +929,22 @@ function CampaignExecutionPanelContent() {
                   Campaign opportunity sources could not be read. Source-dependent actions remain unverified.
                 </p>
               )}
-              <dl className="mt-4 grid gap-4 border-t border-border pt-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
-                <div><dt className="text-muted-foreground">Brief</dt><dd className="whitespace-pre-wrap">{c.brief}</dd></div>
-                <div><dt className="text-muted-foreground">Objective</dt><dd>{c.objective ?? "Awaiting plan"}</dd></div>
-                <div><dt className="text-muted-foreground">Offer</dt><dd>{c.offer_summary ?? "—"}</dd></div>
-                <div><dt className="text-muted-foreground">Budget</dt><dd>{c.budget == null ? "—" : c.budget.toLocaleString()}</dd></div>
-                <div><dt className="text-muted-foreground">Template</dt><dd>{c.template ?? "—"}</dd></div>
-                <div><dt className="text-muted-foreground">Dates</dt><dd>{c.starts_on ?? "—"} to {c.ends_on ?? "—"}</dd></div>
-              </dl>
-            </section>
-            <section className="mt-4 rounded-lg border border-border bg-card p-4" aria-label="Readiness and blockers">
+            <section className="rounded-lg border border-border bg-card p-4" aria-label="Readiness and blockers">
               <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Readiness and blockers</h3><button type="button" className={buttonClass} onClick={() => { void refresh(); void packageState.refresh(); }}>Refresh status</button></div>
               {packageState.error && <p role="alert" className="mt-2 text-xs text-destructive">Package status unavailable: {packageState.error}</p>}
               {packageState.loading && <p className="mt-2 text-xs text-muted-foreground">Loading package…</p>}
               {packageState.manifest ? <p className="mt-2 text-xs text-muted-foreground">Package v{packageState.manifest.version} · created {new Date(packageState.manifest.created_at).toLocaleString()} · plan hash {packageState.manifest.plan_hash.slice(0, 12)}… Content and approvals must be checked against this version.</p>
                 : c.acquisition_mode !== "legacy" && !packageState.loading && <p className="mt-2 text-xs text-muted-foreground">No versioned package yet. Run the planner to create one.</p>}
               {packageState.items.length > 0 && <p className="mt-2 text-xs text-muted-foreground">Package scope: {packageState.items.filter((item) => item.required).map((item) => item.item_key.replaceAll("_", " ")).join(", ")}. These are planned dependencies, not completed work.</p>}
-              {reqs.length ? <><p className="mt-3 text-xs font-medium">Artifact checks</p><ul className="mt-1 space-y-1">{reqs.map((r) => <li key={r.requirement} className="flex gap-2 text-xs"><span className={r.met ? "text-brand-strong" : "text-destructive"}>{r.met ? "●" : "○"}</span><span className="font-medium">{r.requirement}</span><span className="text-muted-foreground">{r.detail}</span></li>)}</ul></>
+              {reqs.length ? <><p className="mt-4 text-sm font-medium">Artifact checks</p><ul className="mt-2 grid gap-2 sm:grid-cols-2">{reqs.map((r) => <li key={r.requirement} className="flex gap-2 rounded-md border border-border p-3 text-sm"><span className={r.met ? "text-brand-strong" : "text-destructive"}>{r.met ? "●" : "○"}</span><span className="font-medium">{r.requirement}</span><span className="text-muted-foreground">{r.detail}</span></li>)}</ul></>
                 : <p className="mt-2 text-xs text-muted-foreground">Artifact readiness is unavailable; launch cannot be assessed.</p>}
               {packageState.manifest && <p className="mt-3 text-xs text-muted-foreground">New content links record the campaign package active when linked. Older links are marked as not version-bound; review the exact asset before requesting external approval.</p>}
               {packageState.approvals.length > 0 && <p className="mt-3 text-xs text-muted-foreground">Current-package approvals: {packageState.approvals.map((approval) => `${approval.action_key.replaceAll("_", " ")} · ${approval.status}`).join("; ")}</p>}
             </section>
-            {clientId && !c.campaign_kind && c.acquisition_mode !== "legacy" &&
-              <CampaignPackageReadiness campaignId={c.id} clientId={clientId} />}
-            {clientId && !c.campaign_kind && c.acquisition_mode !== "legacy" &&
-              <CampaignSweepWork clientId={clientId} campaignId={c.id} />}
-            {clientId && !c.campaign_kind && c.acquisition_mode !== "legacy"
-              && (c.needs_landing_page || c.needs_sales_agent || c.needs_lead_magnet) &&
-              <CampaignConversionWork clientId={clientId} campaignId={c.id}
-                needsPage={c.needs_landing_page} needsAgent={c.needs_sales_agent}
-                needsMagnet={c.needs_lead_magnet} />}
+            </section>}
             <div className="relative mt-4">
               <Button onClick={() => setActionsOpen((open) => !open)}>Action buttons</Button>
               {actionsOpen && <CampaignActions campaign={c} checks={reqs} busy={busy} planning={planning.has(c.id)} onChoose={(kind) => setConfirmAction({ campaign: c, kind })} />}
-            </div>
-            <div className="mt-6 flex flex-wrap gap-1 border-b border-border" role="tablist" aria-label="Campaign sections">
-              {tabs.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={v2Tab === id} onClick={() => setV2TabSelection({ campaignId, tab: id })} className={cn("border-b-2 px-4 py-2 text-sm", v2Tab === id ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>{label}</button>)}
             </div>
             {v2Tab === "plan" && <section className="space-y-4 py-4" aria-label="Campaign plan">
               <div className="flex flex-wrap justify-between gap-2"><div><h3 className="font-semibold">Campaign plan</h3><p className="text-xs text-muted-foreground">{c.built_at ? `Generated ${new Date(c.built_at).toLocaleString()}` : "Awaiting planner"}</p></div><div className="flex gap-2"><button type="button" className={buttonClass} onClick={() => setEditingPlan(c)}>Edit plan</button><button type="button" className={buttonClass} disabled={busy || planning.has(c.id)} onClick={() => setConfirmAction({ campaign: c, kind: "plan" })}>{c.built_at ? "Regenerate plan" : "Run planner"}</button></div></div>
@@ -952,44 +1002,19 @@ function CampaignExecutionPanelContent() {
                     className={buttonClass}
                     disabled={busy || (c.acquisition_mode !== "legacy" && c.content_count > 0 &&
                       (contentSpec?.length !== c.content_count || (c.content_ideas_generated_at !== null && plannedIdeas?.length !== c.content_count)))}
-                    onClick={() => void approvePlan(c)}
+                    onClick={() => setPlanReview({ campaign: c, note: "" })}
                   >
                     {c.plan_approved_at === null ? "Approve this plan" : "Approve again"}
                   </button>
                 </div>
               )}
-              {/* The sweep prepares the reviewed content mix and any required
-                  page and sales-agent drafts. All remain inside the workflow
-                  until internal QA and human review. */}
-              {c.built_at && (
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-4">
-                  <div>
-                    <p className="text-sm font-medium">{c.campaign_kind ? "Generate selected assets" : "Sweep into work"}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {c.plan_approved_at === null
-                        ? "Approve the plan first. Generation uses the reviewed routes, formats and counts."
-                        : sweeping.has(c.id)
-                          ? "A sweep of this campaign is queued. One at a time, so two sweeps cannot compose the same steps twice."
-                          : `Prepares ${c.content_count} ${c.content_count === 1 ? "piece" : "pieces"} of planned content${c.campaign_kind && contentSpec ? ` (${contentSpec.map((piece) => `${piece.route} ${piece.platform} ${piece.media_type} ${piece.content_format}`).join("; ")})` : ""}${c.needs_landing_page ? ", a page" : ""}${c.needs_sales_agent ? ", a sales agent" : ""}${c.needs_lead_magnet ? ", and a lead magnet PDF" : ""}. Each output stops for review before public use.`}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className={buttonClass}
-                    disabled={busy || c.plan_approved_at === null || sweeping.has(c.id)}
-                    onClick={() => void sweep(c)}
-                  >
-                    {sweeping.has(c.id) ? "Sweeping…" : c.campaign_kind ? "Generate Assets" : "Sweep into work"}
-                  </button>
-                </div>
-              )}
+              {!c.campaign_kind && assetGeneration}
             </section>}
+            {c.campaign_kind && (v2Tab === "paid" || v2Tab === "organic") && assetGeneration}
             {v2Tab === "launch" && <>
               {c.campaign_kind && clientId &&
                 <CampaignPackageReadiness campaignId={c.id} clientId={clientId} />}
-              {launchDue.get(c.id)
-                ? <section className="py-4" aria-label="Launch"><CampaignLaunchGate due={launchDue.get(c.id)!} /></section>
-                : <section className="py-4"><p className="text-sm text-muted-foreground">No launch verdict yet. A campaign needs a package before there is anything to launch.</p></section>}
+              {!launchDue.get(c.id) && <p className="py-4 text-sm text-muted-foreground">No launch verdict yet. Plan the campaign to create a package.</p>}
               {c.campaign_kind && paid && clientId
                 && (c.paid_platform === "meta" || c.paid_platform === "google") && (
                 <section className="py-4" aria-label="Launch paid operator pack">
@@ -1008,11 +1033,8 @@ function CampaignExecutionPanelContent() {
                 : <p className="py-4 text-sm text-muted-foreground">The route content specification is awaiting the planner.</p>)}
             {c.campaign_kind && (v2Tab === "paid" || v2Tab === "organic") && clientId && (
               <CampaignSweepWork clientId={clientId} campaignId={c.id} route={v2Tab} />)}
-            {c.campaign_kind && v2Tab === "paid" && paid && clientId
-              && (c.paid_platform === "meta" || c.paid_platform === "google") && (
-              <section className="py-4" aria-label="Paid operator pack">
-                <PaidOperatorBundles clientId={clientId} platform={c.paid_platform} campaignId={c.id} />
-              </section>)}
+            {v2Tab === "landing-page" && (!clientId || !(c.campaign_kind ? c.needs_landing_page : paid)) && <p className="py-4 text-sm text-muted-foreground">This plan does not require a landing page. Edit the plan to include one.</p>}
+            {v2Tab === "sales-agent" && !(c.campaign_kind ? c.needs_sales_agent : paid) && <p className="py-4 text-sm text-muted-foreground">This plan does not require a sales agent. Edit the plan to include one.</p>}
             {v2Tab === "landing-page" && clientId && (c.campaign_kind ? c.needs_landing_page : paid) && <>
               {c.campaign_kind && <CampaignConversionWork clientId={clientId} campaignId={c.id}
                 needsPage needsAgent={false} visibleModule="page" />}
@@ -1026,11 +1048,21 @@ function CampaignExecutionPanelContent() {
             {c.campaign_kind && v2Tab === "lead-magnet" && c.needs_lead_magnet && clientId && <>
               <CampaignConversionWork clientId={clientId} campaignId={c.id}
                 needsPage={false} needsAgent={false} needsMagnet visibleModule="magnet" />
-              <section className="py-4" aria-label="Campaign lead magnet studio">
+              <section className="space-y-4 py-4" aria-label="Campaign lead magnet studio">
+                <div className="rounded-lg border border-border bg-card p-4">
+                  <h3 className="font-semibold">Build this campaign’s lead magnet</h3>
+                  <p className="my-2 text-sm text-muted-foreground">
+                    The campaign plan defines the magnet’s objective and audience. Approve that plan before building the file.
+                  </p>
+                  {c.plan_approved_at ? <Button disabled={busy || sweeping.has(c.id)}
+                    onClick={() => void buildCampaignMagnet(c)}>Build lead magnet</Button>
+                    : <button type="button" className={buttonClass}
+                        onClick={() => setV2TabSelection({ campaignId, tab: "plan" })}>Review campaign plan</button>}
+                </div>
                 <LeadMagnetStudioPanel key={c.id} campaignId={c.id} />
               </section>
             </>}
-            {paid && c.paid_platform === "meta" && (v2Tab === "meta-ads" || v2Tab === "paid") && clientId && <section className="py-4"><div className="rounded-lg border border-border bg-card p-4 text-sm"><h3 className="font-semibold">Meta paid handoff</h3><p className="mt-2 text-xs text-muted-foreground">{packageState.manifest ? `Current package v${packageState.manifest.version}. ` : "A planned package is required. "}{packageState.approvals.filter((approval) => approval.action_key === "meta_ad_build").map((approval) => `Meta ad build approval: ${approval.status}. `).join("") || "No Meta build approval is recorded for this package. "}Prepare the build sheet and approved creative for the human paid operator here. Export is not ad activation.</p><Link className="mt-2 inline-block text-xs text-brand-strong underline" to={`/clients/${clientId}/delivery/approval-inbox?tab=campaign-actions`}>Open Approval Inbox</Link>{c.meta_campaign_id && <p className="mt-2 text-xs">Meta campaign {c.meta_campaign_id}{c.meta_ad_set_id ? ` · ad set ${c.meta_ad_set_id}` : " · ad set pending"}{c.meta_built_at ? ` · recorded ${new Date(c.meta_built_at).toLocaleString()}` : ""}</p>}</div><div className="mt-3 flex justify-end"><Button onClick={() => setMetaToolsOpenFor((open) => open === c.id ? null : c.id)}>Build functionality</Button></div>{metaToolsOpen && <MetaBuildSection clientId={clientId} campaign={c} building={inFlight.some((job) => job.agent_key === "meta_build" && job.input_id === c.id)} onChanged={() => { void refresh(); void packageState.refresh(); }} externalActionsAvailable={false} handBuildAvailable showSheetInline />}</section>}
+            {paid && c.paid_platform === "meta" && (v2Tab === "meta-ads" || v2Tab === "paid") && clientId && <section className="py-4"><div className="rounded-lg border border-border bg-card p-4 text-sm"><h3 className="font-semibold">Meta paid handoff</h3><p className="mt-2 text-xs text-muted-foreground">{packageState.manifest ? `Current package v${packageState.manifest.version}. ` : "A planned package is required. "}{packageState.approvals.filter((approval) => approval.action_key === "meta_ad_build").map((approval) => `Meta ad build approval: ${approval.status}. `).join("") || "No Meta build approval is recorded for this package. "}Prepare the build sheet and approved creative for the human paid operator here. Export is not ad activation.</p><Link className="mt-2 inline-block text-xs text-brand-strong underline" to={`/clients/${clientId}/delivery/approval-inbox?tab=unified`}>Open Approval Inbox</Link>{c.meta_campaign_id && <p className="mt-2 text-xs">Meta campaign {c.meta_campaign_id}{c.meta_ad_set_id ? ` · ad set ${c.meta_ad_set_id}` : " · ad set pending"}{c.meta_built_at ? ` · recorded ${new Date(c.meta_built_at).toLocaleString()}` : ""}</p>}</div><div className="mt-3 flex justify-end"><Button onClick={() => setMetaToolsOpenFor((open) => open === c.id ? null : c.id)}>Build functionality</Button></div>{metaToolsOpen && <MetaBuildSection clientId={clientId} campaign={c} building={inFlight.some((job) => job.agent_key === "meta_build" && job.input_id === c.id)} onChanged={() => { void refresh(); void packageState.refresh(); }} externalActionsAvailable={false} handBuildAvailable showSheetInline />}</section>}
           </div>;
         }) : <div className="overflow-x-auto rounded-lg border border-border bg-card"><table className="w-full text-left text-sm"><thead className="border-b border-border bg-muted/40"><tr><th className="p-3">Campaign</th><th className="p-3">Route</th><th className="p-3">Source</th><th className="p-3">Type</th><th className="p-3">Date</th><th className="p-3">Status</th><th className="p-3">Production stage</th><th className="p-3">Actions</th></tr></thead><tbody>{visibleCampaigns.map((c) => <tr key={c.id} className="border-b border-border last:border-0"><td className="p-3"><Link className="font-medium text-brand-strong hover:underline" to={`/clients/${clientId}/delivery/campaign-factory/${c.id}`}>{c.name}</Link>{c.cloned_from_campaign_id && <span className="block text-xs text-muted-foreground">Revised or cloned from another campaign</span>}</td><td className="p-3">{campaignRouteLabel(c)}</td><td className="p-3">{originsState === "loading" ? "Checking…" : originsState === "error" ? "Unavailable" : origins.has(c.id) ? "Opportunity linked" : "No link recorded"}</td><td className="p-3">{campaignKindLabel(c)}</td><td className="p-3">{new Date(c.created_at).toLocaleDateString()}</td><td className="p-3 capitalize">{c.status}</td><td className="p-3">{productionStage(c, readiness[c.id] ?? [], planning.has(c.id))}</td><td className="p-3"><button type="button" className={buttonClass} aria-expanded={rowActions === c.id} onClick={() => setRowActions(rowActions === c.id ? null : c.id)}>Actions</button>{rowActions === c.id && <CampaignActions campaign={c} checks={readiness[c.id] ?? []} busy={busy} planning={planning.has(c.id)} onChoose={(kind) => setConfirmAction({ campaign: c, kind })} />}</td></tr>)}</tbody></table></div>
       )}
@@ -1330,7 +1362,25 @@ function CampaignExecutionPanelContent() {
         onSaved={() => setEditingPlan(null)}
       />
 
-      <Modal open={confirmAction !== null} onClose={() => setConfirmAction(null)} title="Confirm campaign action">
+      <Modal open={planReview !== null} onClose={() => { if (!busy) setPlanReview(null); }} title="Approve campaign plan">
+        {planReview && <form className="space-y-4" onSubmit={(event) => {
+          event.preventDefault();
+          void approvePlan(planReview.campaign, planReview.note);
+        }}>
+          <p className="text-sm">Approve the saved plan for {planReview.campaign.name}.</p>
+          <label className="block text-sm">Review note (optional)
+            <textarea className="mt-1 w-full rounded-md border border-border bg-background p-2" value={planReview.note}
+              onChange={(event) => setPlanReview({ ...planReview, note: event.target.value })} />
+          </label>
+          {planReview.error && <p role="alert" className="text-sm text-destructive">{planReview.error}</p>}
+          <div className="flex justify-end gap-2">
+            <button type="button" className={buttonClass} disabled={busy} onClick={() => setPlanReview(null)}>Cancel</button>
+            <button type="submit" className={buttonClass} disabled={busy}>{busy ? "Approving…" : "Approve plan"}</button>
+          </div>
+        </form>}
+      </Modal>
+
+      <Modal open={confirmAction !== null} onClose={() => setConfirmAction(null)} title={confirmAction?.kind === "plan" ? "Confirm planner run" : "Confirm campaign action"}>
         {confirmAction && <div className="space-y-4 text-sm">
           <p>{confirmAction.kind === "delete"
             ? `Delete “${confirmAction.campaign.name}” and its campaign ideas, briefs, and generated assets? Linked landing pages and sales agents remain. This cannot be undone.`

@@ -320,9 +320,9 @@ function PaidOperatorBundlesForClient({ clientId, platform, campaignId }: {
     <button type="button" disabled={busy || !packageId || !owner.trim() || !budget.trim() || !tracking.trim()
       || (platform === "google" && !researchTask.trim())}
       onClick={() => void create()} className="rounded bg-primary px-3 py-2 text-xs text-primary-foreground disabled:opacity-50">
-      Freeze operator bundle
+      Add operator bundle
     </button>
-    {!error && bundles.length === 0 && <p className="text-xs text-muted-foreground">No {platform} operator bundles recorded.</p>}
+    {!error && bundles.length === 0 && <p className="text-xs text-muted-foreground">No handoff has been created. Select a reviewed campaign package and enter the operator, budget, and tracking instructions to add one.</p>}
     {bundles.map((bundle) => {
       const source = sourceOf(bundle);
       const ready = current[bundle.id] === true && approved[bundle.id] === true;
