@@ -219,9 +219,9 @@ export async function attestApprovalFile(clientId: string, approvalId: string): 
 }
 
 /** Download the reviewed bytes, checking them against the recorded version. */
-export async function downloadVerifiedMagnetFile(
+export async function readVerifiedMagnetFile(
   storagePath: string, expectedSha256: string, expectedBytes: number,
-): Promise<void> {
+): Promise<Blob> {
   const { data, error } = await supabase.storage.from(MAGNET_BUCKET).download(storagePath);
   if (error || !data) throw new Error(error?.message ?? "Could not download the magnet file.");
   const buffer = await data.arrayBuffer();
@@ -231,7 +231,14 @@ export async function downloadVerifiedMagnetFile(
   if (actualSha256 !== expectedSha256 || buffer.byteLength !== expectedBytes) {
     throw new Error("Stored file bytes differ from the exact version under review.");
   }
-  const url = URL.createObjectURL(new Blob([buffer], { type: data.type }));
+  return new Blob([buffer], { type: data.type });
+}
+
+export async function downloadVerifiedMagnetFile(
+  storagePath: string, expectedSha256: string, expectedBytes: number,
+): Promise<void> {
+  const file = await readVerifiedMagnetFile(storagePath, expectedSha256, expectedBytes);
+  const url = URL.createObjectURL(file);
   const link = document.createElement("a");
   link.href = url;
   link.download = storagePath.split("/").at(-1) || "lead-magnet";
