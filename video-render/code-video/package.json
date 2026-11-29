@@ -1,0 +1,8 @@
+{
+  "name": "@aa/code-video",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test", "render": "node render.mjs" },
+  "dependencies": { "playwright": "1.61.1" }
+}

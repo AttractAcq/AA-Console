@@ -1,0 +1,41 @@
+# Shared code video renderer
+
+Motion Design and faceless social use the same versioned scene plan and rendering code. A profile sets the viewport and layout.
+
+| Profile | Intended use | Output |
+| --- | --- | --- |
+| `social` | Faceless videos and reels | 1080 × 1920 at 30 fps |
+| `motion` | VSLs, explainers and walkthroughs | 1920 × 1080 at 30 fps |
+
+## Render a local scene plan
+
+Use Node 22+, Playwright Chromium, and FFmpeg with H.264 and AAC encoders.
+
+```sh
+npm ci
+npx playwright install chromium
+npm test
+npm run render -- scenes.json motion output.mp4
+npm run render -- scenes.json social reel.mp4 narration.wav
+```
+
+The optional audio input is an existing mixed track. FFmpeg trims or pads it to the video length. The output path must be new.
+
+```json
+{
+  "version": 1,
+  "scenes": [{
+    "id": "dashboard",
+    "title": "See the next watch at a glance",
+    "duration": 3,
+    "asset": "dashboard.png",
+    "captions": [{ "text": "Open your dashboard", "from": 0, "to": 2.5 }],
+    "camera": [{ "at": 0, "x": 0.5, "y": 0.5, "scale": 1 }, { "at": 2, "x": 0.45, "y": 0.4, "scale": 1.4 }],
+    "highlights": [{ "label": "Next watch", "from": 1, "to": 2.5, "x": 0.2, "y": 0.3, "width": 0.3, "height": 0.1 }]
+  }]
+}
+```
+
+Times are seconds relative to each scene. Image coordinates are fractions of the original image. Place PNG, JPEG or WebP files beside the plan. Omit the asset, camera and highlights for a title-only scene. The browser stage receives scene data and verified local image paths as image payloads, and renders with external requests blocked.
+
+This package is the rendering layer. Console brief intake, per-scene narration, stored render receipts, and comment-driven revision jobs are subsequent integrations.
