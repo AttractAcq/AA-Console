@@ -81,6 +81,13 @@ describe("a concept that would produce a text card", () => {
     expect(problem).toMatch(/rules out imagery|text post/i);
   });
 
+  it("accepts a concrete illustration without photography or people", () => {
+    expect(conceptProblem(good({
+      subject: "An illustrated leaking pipe and a red shutoff valve. No people.",
+      background: "A detailed cutaway of a bathroom wall and plumbing. No photography.",
+    }))).toBeNull();
+  });
+
   it("rejects a concept with no background at all", () => {
     expect(conceptProblem(good({ background: "" }))).toMatch(/no background|show something/i);
   });

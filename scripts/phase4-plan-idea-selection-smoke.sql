@@ -37,7 +37,7 @@ select set_config('request.jwt.claims',
 
 do $checks$
 declare cid uuid:='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
-  idea_id uuid; reel_id uuid; job_id uuid; first_job uuid;
+  idea_id uuid; reel_id uuid; job_id uuid; first_job uuid; run_id uuid; first_step uuid;
 begin
   select id into idea_id from public.client_ideas where campaign_id=cid and campaign_position=1;
   select id into reel_id from public.client_ideas where campaign_id=cid and campaign_position=2;
@@ -47,11 +47,18 @@ begin
   if (select status from public.client_ideas where id=idea_id)<>'approved'
     or not public.campaign_planned_idea_selection_current_v7(idea_id) then
     raise exception 'Human plan approval did not select the exact idea'; end if;
-  -- Use the operator RPC for the first piece, then let the real filing trigger
-  -- archive it. The same review must still authorize the second piece.
-  first_job:=public.approve_idea_and_generate_brief(idea_id);
+  -- Queue the first piece through the sweep, which links the job on the step.
   perform set_config('request.jwt.claim.role','service_role',true);
   perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+  select id into run_id from public.create_workflow_run(
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','campaign_sweep','v7.fixture',
+    'sweep-plan-selection-fixture','{}'::jsonb,now()+interval '1 day',cid);
+  select id into first_step from public.add_workflow_agent_step(
+    run_id,'piece1_brief','{}','brief','client_ideas',idea_id,'{}'::jsonb);
+  perform public.seal_workflow_run(run_id);
+  perform public.reconcile_workflow_runs(20);
+  select ws.job_id into first_job from public.workflow_steps ws where ws.id=first_step;
+  if first_job is null then raise exception 'The workflow brief was not queued'; end if;
   insert into public.client_briefs(client_id,source_idea_id,job_id,title)
     values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',idea_id,first_job,'Exact saved brief');
   if not exists (select 1 from public.client_ideas where id=idea_id and archived_at is not null)
