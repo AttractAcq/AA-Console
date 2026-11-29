@@ -34,7 +34,7 @@ begin
   perform public.approve_campaign_plan_v6(cid);
   jid:=public.request_campaign_magnet_build_v12(cid);
   if not exists(select 1 from public.agent_jobs j join public.client_campaigns c on c.id=j.input_id
-    where j.id=jid and j.agent_key='campaign_sweep' and j.client_id=c.client_id
+    where j.id=jid and j.agent_key='lead_magnet_build' and j.client_id=c.client_id
       and j.params->>'scope'='lead_magnet'
       and j.params->>'plan_fingerprint'=c.plan_approved_fingerprint)
   then raise exception 'Magnet-only job did not bind the approved plan'; end if;

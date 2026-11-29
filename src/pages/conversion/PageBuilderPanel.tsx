@@ -14,6 +14,7 @@ import { ArchiveAction } from "../../components/ArchiveAction";
 import { PublishButton } from "../../components/sites/PublishButton";
 import { PageApprovalButton } from "../../components/sites/PageApprovalButton";
 import type { SiteRepo } from "../sites/readiness";
+import { htmlSafetyProblem } from "../../../agent-runtime/src/agents/landing_page/safety";
 import { PagePreview } from "../../components/pages/PagePreview";
 import { PagePolish } from "./PagePolish";
 import { createEndpoint } from "../../lib/leadCapture";
@@ -716,6 +717,28 @@ export function PageBuilderPanel({
                 publishedUrl={open.published_url}
                 builtAt={open.built_at}
                 title={open.title}
+                key={`${open.id}:${open.current_revision}`}
+                onSaveHtml={async (html) => {
+                  const problem = htmlSafetyProblem(html);
+                  if (problem) throw new Error(problem);
+                  const { data: current, error: readError } = await supabase.from("client_pages")
+                    .select("current_revision, meta_title, meta_description, body").eq("id", open.id).single();
+                  if (readError) throw new Error(readError.message);
+                  if (current.current_revision !== open.current_revision) {
+                    throw new Error("The page has a newer revision. Reopen the editor before saving.");
+                  }
+                  const { error } = await supabase.rpc("record_page_revision", {
+                    p_page_id: open.id,
+                    p_html: html,
+                    p_source: "manual_edit",
+                    p_summary: "Edited HTML in the page builder",
+                    p_meta_title: current.meta_title ?? undefined,
+                    p_meta_description: current.meta_description ?? undefined,
+                    p_body: current.body ?? undefined,
+                  });
+                  if (error) throw new Error(error.message);
+                  await refresh();
+                }}
               />
               {/* Polish happens here, before anything is pushed to a repo. A
                   page on a Pages-served branch is public the instant it lands,

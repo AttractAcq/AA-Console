@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { runLeadMagnetBuildJob } from "../lead_magnet_build/index.js";
 import { runCampaignSweepJob } from "./index.js";
 
 vi.mock("../../queue.js", () => ({ appendEvent: vi.fn(async () => undefined) }));
@@ -57,7 +58,8 @@ describe("campaign sweep uses planned ideas", () => {
     const job = { id: "job-1", client_id: "client-1", input_table: "client_campaigns",
       input_id: "campaign-1",
       params: magnetOnly ? { scope: "lead_magnet", plan_fingerprint: "fingerprint-1" } : null } as Parameters<typeof runCampaignSweepJob>[3];
-    const result = await runCampaignSweepJob(sb, {} as Parameters<typeof runCampaignSweepJob>[1],
+    const run = magnetOnly ? runLeadMagnetBuildJob : runCampaignSweepJob;
+    const result = await run(sb, {} as Parameters<typeof runCampaignSweepJob>[1],
       {} as Parameters<typeof runCampaignSweepJob>[2],
       job, Date.now() + 60_000);
     expect(result).toMatchObject({ ok: true });

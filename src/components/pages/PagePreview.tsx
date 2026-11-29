@@ -21,14 +21,35 @@ export function PagePreview({
   publishedUrl,
   builtAt,
   title,
+  onSaveHtml,
 }: {
   html: string | null;
   publishedUrl: string | null;
   builtAt: string | null;
   title: string;
+  onSaveHtml?: (html: string) => Promise<void>;
 }) {
   const [view, setView] = useState<View>("preview");
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+
+  const [draft, setDraft] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  async function saveDraft() {
+    if (draft === null || !onSaveHtml || saving) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await onSaveHtml(draft);
+      setDraft(null);
+      setView("preview");
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Could not save the page revision.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   if (!html) {
     return (
@@ -122,6 +143,20 @@ export function PagePreview({
               device === "mobile" ? "w-[390px]" : "w-full",
             )}
           />
+        </div>
+      ) : onSaveHtml ? (
+        <div className="space-y-2">
+          <label htmlFor="landing-page-html" className="block text-sm font-medium">Page HTML</label>
+          <textarea id="landing-page-html" spellCheck={false} wrap="off" disabled={saving}
+            className="h-[55vh] w-full rounded-lg border border-border bg-muted/40 p-4 font-mono text-xs leading-relaxed"
+            value={draft ?? html} onChange={(event) => setDraft(event.target.value)} />
+          {saveError && <p role="alert" className="text-sm text-destructive">{saveError}</p>}
+          <div className="flex gap-2">
+            <button type="button" className="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground disabled:opacity-50"
+              disabled={saving || draft === null || draft === html || !draft.trim()} onClick={() => void saveDraft()}>{saving ? "Saving…" : "Save draft revision"}</button>
+            {draft !== null && <button type="button" className="rounded-md border border-border px-3 py-2 text-sm" disabled={saving}
+              onClick={() => { setDraft(null); setSaveError(null); }}>Discard changes</button>}
+          </div>
         </div>
       ) : (
         <pre className="max-h-[70vh] overflow-auto rounded-lg border border-border bg-muted/40 p-4 text-xs leading-relaxed text-foreground">
