@@ -26,10 +26,8 @@ export const TREATMENTS = ["photographic", "illustrated", "rendered_3d", "textur
  * supposed to say "no stock-photo cliche" and would trip every one of these.
  */
 const DECLARES_NO_IMAGERY = [
-  /\bno photograph/i,
+  /\bno photography,\s*(?:illustration|people|objects)\b/i,
   /\bno imagery\b/i,
-  /\bno illustration/i,
-  /\bno people\b/i,
   /\bno scene\b/i,
   /\bentirely from typ/i,
   /\btypography only\b/i,

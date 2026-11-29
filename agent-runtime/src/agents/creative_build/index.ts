@@ -795,7 +795,7 @@ ${typed.body ?? "(no detail beyond the title)"}
 
 VISUAL DIRECTION
 ${typed.visual_direction ?? "Image-led by default: a real scene or photograph with the words over it."}
-${cardRequested ? "This brief explicitly requests a typography card. Follow that request." : "No typography card was requested. Make the image itself carry the idea."}
+${cardRequested ? "This brief explicitly requests a typography card. Follow that request." : "Make the image itself carry the idea. Describe a concrete subject and setting even when the brief rules out people or photography. Use an illustration or diagram if appropriate. Put exclusions in the avoid field."}
 
 BUSINESS CONTEXT
 ${renderContext(context as BusinessContext | null)}
