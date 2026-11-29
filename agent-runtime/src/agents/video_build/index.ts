@@ -168,8 +168,9 @@ export async function runVideoBuildJob(
 
   const brief = data as ReelBrief;
   if (brief.client_id !== job.client_id) return failed("That brief belongs to a different client.");
-  const campaignStory = brief.content_format === "story" && job.params?.campaign_video_story === true;
-  if (!isReelWork(brief) && !campaignStory) {
+  const campaignPlacement = (brief.content_format === "story" && job.params?.campaign_video_story === true)
+    || (brief.content_format === "single" && job.params?.campaign_video_single === true);
+  if (!isReelWork(brief) && !campaignPlacement) {
     return failed("Video build requires a supported Reel or campaign Story brief.");
   }
   if (brief.media_type && brief.media_type !== "video") {

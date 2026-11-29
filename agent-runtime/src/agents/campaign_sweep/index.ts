@@ -115,9 +115,9 @@ export async function runCampaignSweepJob(
       return { ok: false, retryable: false, failureMessage: "The reviewed content requirements no longer match this campaign." };
     }
     if (spec.pieces.some((piece: { media_type: string; content_format: string }) =>
-      piece.media_type === "video" && piece.content_format !== "reel" && piece.content_format !== "story")) {
+      piece.media_type === "video" && !["reel", "story", "single"].includes(piece.content_format))) {
       return { ok: false, retryable: false,
-        failureMessage: "This video format has no campaign producer. Choose a Story or Reel." };
+        failureMessage: "This video format has no campaign producer. Choose a single-video post, Story, or Reel." };
     }
     pieces = spec.pieces as SweepPiece[];
     if (c.content_ideas_generated_at) {

@@ -187,9 +187,9 @@ export async function runBriefJob(
   // The shape the campaign or the ideation chose for this piece. A carousel
   // brief is a different brief, not an image brief with a note on it.
   const contentFormat = idea.content_format ?? "single";
-  // Use the Reel shot schema for campaign Stories while retaining the idea's placement.
-  const briefFormat = idea.media_type === "video" && contentFormat === "story"
-    && job.params?.campaign_video_story === true ? "reel" : contentFormat;
+  // Use the Reel shot schema for campaign Stories and single-video posts while retaining the idea's placement.
+  const briefFormat = idea.media_type === "video" && ((contentFormat === "story" && job.params?.campaign_video_story === true)
+    || (contentFormat === "single" && job.params?.campaign_video_single === true)) ? "reel" : contentFormat;
   const reelProblem = reelBriefProblem(briefFormat, idea.media_type);
   if (reelProblem) return { ok: false, retryable: false, failureMessage: reelProblem };
   const visualBrand = idea.media_type === "image" || briefFormat === "reel"
