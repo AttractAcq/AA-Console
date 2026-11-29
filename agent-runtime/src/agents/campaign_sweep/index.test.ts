@@ -10,7 +10,8 @@ describe("campaign sweep uses planned ideas", () => {
     { magnetOnly: false, videoFormat: "story" },
     { magnetOnly: false, videoFormat: "single" },
     { magnetOnly: true, videoFormat: "reel" },
-  ])("composes $videoFormat (magnet-only: $magnetOnly)", async ({ magnetOnly, videoFormat }) => {
+    { magnetOnly: false, videoFormat: "single", hasFiledBrief: true },
+  ])("composes $videoFormat (magnet-only: $magnetOnly)", async ({ magnetOnly, videoFormat, hasFiledBrief }) => {
     const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
     const campaign = {
       id: "campaign-1", client_id: "client-1", name: "Campaign", acquisition_mode: "both",
@@ -26,19 +27,26 @@ describe("campaign sweep uses planned ideas", () => {
         { route: "organic", platform: "instagram", media_type: "video", content_format: videoFormat },
         { route: "paid", platform: "facebook", media_type: "image", content_format: "carousel" },
       ] };
+    const filedAt = "2026-11-16T00:00:00Z";
+    const filedIdea = { id: "idea-1", archived_at: filedAt, updated_at: filedAt,
+      media_type: "video", content_format: videoFormat, target_platform: "instagram" };
     const sb = {
       from: (table: string) => {
         const query = { select: () => query, eq: () => query, neq: () => query,
+          order: async () => ({ data: [filedIdea, { id: "idea-2", archived_at: null }], error: null }),
           limit: async () => ({ data: [], error: null }),
           maybeSingle: async () => ({ data: table === "client_campaigns" ? campaign
-            : table === "campaign_content_spec_versions_v7" ? spec : null, error: null }) };
+            : table === "campaign_content_spec_versions_v7" ? spec
+            : table === "client_briefs" ? { ...filedIdea, id: "filed-brief" } : null, error: null }) };
         return query;
       },
       rpc: async (name: string, args: Record<string, unknown>) => {
         calls.push({ name, args });
         if (name === "campaign_sweep_blocker_v6") return { data: null, error: null };
         if (name === "bind_campaign_planned_ideas_v7")
-          return { data: ["idea-1", "idea-2"], error: null };
+          return hasFiledBrief ? { data: null, error: { code: "23514", message: "Archived idea" } }
+            : { data: ["idea-1", "idea-2"], error: null };
+        if (name === "campaign_planned_ideas_match_spec_v7") return { data: true, error: null };
         if (name === "create_workflow_run") return { data: { id: "run-1" }, error: null };
         if (name === "ensure_campaign_route_packages_v7") return { data: [
           { id: "organic-package", route: "organic", version: 1 },
@@ -72,6 +80,17 @@ describe("campaign sweep uses planned ideas", () => {
       expect(calls.some((call) => call.name === "ensure_campaign_conversion_drafts_v7")).toBe(false);
       expect(calls.some((call) => call.name === "ensure_campaign_route_packages_v7")).toBe(false);
       expect(calls.at(-1)?.name).toBe("seal_workflow_run");
+      return;
+    }
+    if (hasFiledBrief) {
+      expect(steps.map((step) => step.args.p_step_key)).not.toContain("piece1_brief");
+      expect(steps.find((step) => step.args.p_step_key === "piece1_create")?.args).toMatchObject({
+        p_input_table: "client_briefs", p_input_id: "filed-brief", p_dependencies: [],
+      });
+      expect(steps.find((step) => step.args.p_step_key === "piece1_motion")?.args).toMatchObject({
+        p_input_id: "filed-brief", p_dependencies: ["piece1_create"],
+      });
+      expect(steps.find((step) => step.args.p_step_key === "piece2_brief")?.args.p_input_id).toBe("idea-2");
       return;
     }
     expect(steps.map((step) => step.args.p_step_key)).toEqual([

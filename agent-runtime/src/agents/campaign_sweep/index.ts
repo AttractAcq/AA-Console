@@ -101,7 +101,19 @@ export async function runCampaignSweepJob(
   // Pre-v7 approved route plans have no spec. Their original image sweep
   // remains readable and runnable; every newly approved route plan has a spec.
   let pieces: SweepPiece[] | undefined;
+  // A composer job can be retried after writing only part of its graph. Its
+  // workflow deadline is an immutable part of the idempotency contract, so
+  // reuse the first attempt's deadline rather than computing a new one.
+  const { data: priorRun, error: priorRunError } = await sb.from("workflow_runs")
+    .select("deadline_at, sealed_at").eq("client_id", c.client_id)
+    .eq("kind", "campaign_sweep").eq("idempotency_key", job.id)
+    .maybeSingle();
+  if (priorRunError) throw new Error(`Could not inspect the prior sweep: ${priorRunError.message}`);
+
+  if (priorRun?.sealed_at) return { ok: true, retryable: false };
+
   let plannedIdeaIds: string[] | undefined;
+  const filedBriefs = new Map<string, string>();
   if (c.acquisition_mode !== "legacy" && c.content_spec_id) {
     if (!c.content_spec_hash) {
       return { ok: false, retryable: false, failureMessage: "The campaign's content requirements have no hash." };
@@ -121,12 +133,40 @@ export async function runCampaignSweepJob(
     }
     pieces = spec.pieces as SweepPiece[];
     if (c.content_ideas_generated_at) {
-      const { data: ids, error: bindError } = await sb.rpc("bind_campaign_planned_ideas_v7", {
+      const { data: boundIds, error: bindError } = await sb.rpc("bind_campaign_planned_ideas_v7", {
         p_campaign_id: c.id,
       });
+      let ids: unknown = boundIds;
       if (bindError) {
-        return { ok: false, retryable: false,
-          failureMessage: `The saved campaign ideas do not match the reviewed plan: ${bindError.message}` };
+        const { data: matches, error: matchError } = await sb.rpc("campaign_planned_ideas_match_spec_v7", {
+          p_campaign_id: c.id,
+        });
+        if (matchError) throw new Error(`Could not verify filed campaign ideas: ${matchError.message}`);
+        if (bindError.code !== "23514" || matches !== true) {
+          return { ok: false, retryable: false,
+            failureMessage: `The saved campaign ideas do not match the reviewed plan: ${bindError.message}` };
+        }
+        // The exact matcher permits lifecycle archives with a proven filing.
+        // Reuse that brief and queue fresh briefs only for active ideas.
+        const { data: saved, error: savedError } = await sb.from("client_ideas")
+          .select("id, archived_at, updated_at, media_type, content_format, target_platform")
+          .eq("client_id", c.client_id).eq("campaign_id", c.id).order("campaign_position");
+        if (savedError) throw new Error(`Could not load the reviewed idea batch: ${savedError.message}`);
+        ids = saved?.map((idea) => idea.id);
+        for (const [index, idea] of (saved ?? []).entries()) {
+          if (!idea.archived_at) continue;
+          const { data: brief, error: briefError } = await sb.from("client_briefs")
+            .select("id, media_type, content_format, target_platform")
+            .eq("client_id", c.client_id).eq("source_idea_id", idea.id)
+            .eq("created_at", idea.archived_at).maybeSingle();
+          if (briefError) throw new Error(`Could not verify the filed brief: ${briefError.message}`);
+          if (!brief || idea.updated_at !== idea.archived_at || brief.media_type !== idea.media_type
+            || brief.content_format !== idea.content_format || brief.target_platform !== idea.target_platform) {
+            return { ok: false, retryable: false,
+              failureMessage: `Planned idea ${index + 1} changed after its brief was filed or its brief has a different format. Review a new plan before producing it.` };
+          }
+          filedBriefs.set(idea.id, brief.id);
+        }
       }
       if (!Array.isArray(ids) || ids.length !== c.content_count) {
         return { ok: false, retryable: false, failureMessage: "The reviewed campaign idea batch is incomplete." };
@@ -162,6 +202,7 @@ export async function runCampaignSweepJob(
     campaignId: c.id,
     pieces,
     plannedIdeaIds,
+    filedBriefs,
   });
   if (!magnetOnly && steps.length === 0) {
     return {
@@ -176,15 +217,6 @@ export async function runCampaignSweepJob(
     job.id,
     `Composing a sweep for ${c.name}: ${organicCount} organic and ${paidCount} paid piece${organicCount + paidCount === 1 ? "" : "s"}, ${steps.length} steps.`,
   );
-
-  // A composer job can be retried after writing only part of its graph. Its
-  // workflow deadline is an immutable part of the idempotency contract, so
-  // reuse the first attempt's deadline rather than computing a new one.
-  const { data: priorRun, error: priorRunError } = await sb.from("workflow_runs")
-    .select("deadline_at").eq("client_id", c.client_id)
-    .eq("kind", "campaign_sweep").eq("idempotency_key", job.id)
-    .maybeSingle();
-  if (priorRunError) throw new Error(`Could not inspect the prior sweep: ${priorRunError.message}`);
 
   // The job id as the idempotency key, so a retried job composes the same run
   // rather than a second one. create_workflow_run returns the existing run on
@@ -202,6 +234,7 @@ export async function runCampaignSweepJob(
       content_spec_id: c.content_spec_id,
       content_spec_hash: c.content_spec_hash,
       planned_idea_ids: plannedIdeaIds ?? null,
+      ...(filedBriefs.size ? { filed_briefs: Object.fromEntries(filedBriefs) } : {}),
       plan_fingerprint: c.plan_approved_fingerprint,
       needs_landing_page: c.needs_landing_page,
       needs_sales_agent: c.needs_sales_agent,
