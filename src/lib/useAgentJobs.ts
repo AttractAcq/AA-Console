@@ -15,6 +15,7 @@ export type LiveJob = {
 };
 
 const IN_FLIGHT = ["queued", "claimed", "running"];
+let nextJobSubscription = 0;
 
 /**
  * Watches this client's agent jobs and tells the page when something
@@ -67,8 +68,10 @@ export function useAgentJobs(clientId: string | undefined, onSettled?: () => voi
   // Live updates.
   useEffect(() => {
     if (!clientId) return;
+    // Supabase reuses channels by topic. A nested panel or a remount while
+    // asynchronous cleanup is in progress needs a fresh subscription.
     const channel = supabase
-      .channel(`client-jobs:${clientId}`)
+      .channel(`client-jobs:${clientId}:${++nextJobSubscription}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "agent_jobs", filter: `client_id=eq.${clientId}` },
