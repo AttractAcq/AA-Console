@@ -21,7 +21,7 @@ type Idea = Database["public"]["Tables"]["client_ideas"]["Row"];
 type Brief = Database["public"]["Tables"]["client_briefs"]["Row"];
 const buttonClass = "rounded-md border border-border px-2.5 py-1 text-xs font-medium text-card-foreground hover:bg-accent disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-type BusyAction = "approve" | "brief" | "plan" | "delete";
+type BusyAction = "approve" | "brief" | "plan" | "delete" | "edit";
 
 /** An asset as this panel loads it: select("*") carries the ad columns too. */
 type CampaignAsset = MediaAsset & AdCopyAsset;
@@ -68,6 +68,7 @@ export function CampaignContentPanel({ clientId, campaignId, contentCount, built
   // Collapsed on load, every time. A campaign with twelve ideas opened a page
   // of twelve full bodies; nobody scrolls that to find one. Match the empty-Set
   // pattern CampaignExecutionPanel uses for campaign cards.
+  const [editingIdea, setEditingIdea] = useState<Idea | null>(null);
   const [ideaDetailId, setIdeaDetailId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [openAssetActions, setOpenAssetActions] = useState<string | null>(null);
@@ -177,6 +178,31 @@ export function CampaignContentPanel({ clientId, campaignId, contentCount, built
   }
 
   const briefById = new Map(briefs.map((brief) => [brief.id, brief]));
+  function editIdea(idea: Idea) {
+    setError(null);
+    setOpenAssetActions(null);
+    setIdeaDetailId(null);
+    setEditingIdea(idea);
+  }
+
+  async function saveIdea() {
+    if (!editingIdea || !editingIdea.title.trim() || busy) return;
+    const idea = editingIdea;
+    await act(async () => {
+      const { data, error } = await supabase.from("client_ideas").update({
+        title: idea.title.trim(),
+        body: idea.body?.trim() || null,
+        strategic_reason: idea.strategic_reason?.trim() || null,
+      }).eq("id", idea.id).eq("client_id", clientId).eq("campaign_id", campaignId)
+        .eq("updated_at", idea.updated_at).select("id").maybeSingle();
+      if (error) return { error };
+      if (!data) return { error: { message: "Could not save this idea. It may have changed or you may lack edit access." } };
+      setEditingIdea(null);
+      setIdeaDetailId(idea.id);
+      return { error: null };
+    }, "Content idea saved. Review the campaign plan again before producing from the edited idea.", { id: idea.id, action: "edit" });
+  }
+
   const ideaById = new Map(ideas.map((idea) => [idea.id, idea]));
 
   // One piece of content is an idea, the brief written from it, and the assets
@@ -256,6 +282,22 @@ export function CampaignContentPanel({ clientId, campaignId, contentCount, built
 
   const modals = <>
     <BriefDetailModal brief={viewing} open={viewing !== null} onClose={() => setViewing(null)} />
+    {editingIdea && <Modal open title="Edit content idea" onClose={() => { if (!busy) setEditingIdea(null); }}>
+      <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void saveIdea(); }}>
+        <label className="block text-sm font-medium">Title
+          <input required className="mt-1 block w-full rounded border border-border bg-background p-2" value={editingIdea.title} onChange={(event) => setEditingIdea({ ...editingIdea, title: event.target.value })} />
+        </label>
+        <label className="block text-sm font-medium">Content details
+          <textarea rows={12} className="mt-1 block w-full rounded border border-border bg-background p-2" value={editingIdea.body ?? ""} onChange={(event) => setEditingIdea({ ...editingIdea, body: event.target.value })} />
+        </label>
+        <label className="block text-sm font-medium">Strategic reason
+          <textarea rows={3} className="mt-1 block w-full rounded border border-border bg-background p-2" value={editingIdea.strategic_reason ?? ""} onChange={(event) => setEditingIdea({ ...editingIdea, strategic_reason: event.target.value })} />
+        </label>
+        <p className="text-xs text-muted-foreground">Edits need a fresh campaign plan approval. Existing briefs and assets keep their saved content.</p>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <button type="submit" className={buttonClass} disabled={busy !== null || !editingIdea.title.trim()}>Save idea</button>
+      </form>
+    </Modal>}
     <ApproveAndBuildModal brief={building} open={building !== null} onClose={() => setBuilding(null)} onDone={() => { void refresh(); onChanged(); setNotice("Production queued. Assets will appear here for approval."); }} />
     <AdCopyModal asset={copying} brief={copying?.brief_id ? briefById.get(copying.brief_id) ?? null : null} landingUrl={landingUrl} allowedCtas={allowedCtas(template, mirrorsTemplate)} open={copying !== null} onClose={() => setCopying(null)} onSaved={() => { setNotice("Ad copy saved. This asset is in the next Meta build."); void refresh(); }} />
     <MediaDetailModal asset={preview} url={preview ? urls.get(preview.render_path ?? preview.storage_path) : undefined} open={preview !== null} onClose={() => setPreview(null)} onChanged={() => { void refresh(); onChanged(); }} />
@@ -287,7 +329,7 @@ export function CampaignContentPanel({ clientId, campaignId, contentCount, built
   };
 
   if (layout === "v2") return <section className="mt-4 space-y-3" aria-label="Campaign content production">
-    <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">Content production</h3><p className="text-xs text-muted-foreground">{visibleReady} creative approved · {contentCount} planned · {visibleIdeas.length} ideas</p></div><button type="button" className={buttonClass} onClick={() => void refresh()}>Refresh content</button></div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">Content production</h3><p className="text-xs text-muted-foreground">{visibleReady} creative approved · {contentCount} planned · {visibleIdeas.length} ideas</p></div></div>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {notice && <p role="status" className="text-sm text-brand-strong">{notice}</p>}
     {contentCount > 0 && builtAt && !contentIdeasGeneratedAt && <button type="button" className={buttonClass} disabled={busy !== null || loading} onClick={() => void act(() => supabase.rpc("enqueue_agent_job", { p_agent_key: "campaign_plan", p_client_id: clientId, p_input_table: "client_campaigns", p_input_id: campaignId }), "Queued campaign ideas.", { id: campaignId, action: "plan" })}>Generate campaign ideas</button>}
@@ -298,8 +340,15 @@ export function CampaignContentPanel({ clientId, campaignId, contentCount, built
         const linkedAssets = linkedBriefs.flatMap((brief) => assetsByBrief.get(brief.id) ?? []) as CampaignAsset[];
         const newest = linkedAssets[linkedAssets.length - 1];
         const open = ideaDetailId === idea.id;
-        return <Fragment key={idea.id}><tr className="border-b border-border align-top"><td className="p-3"><button type="button" className="font-medium text-brand-strong hover:underline" aria-haspopup="dialog" onClick={() => setIdeaDetailId(idea.id)}>{idea.title}</button><span className="block text-xs text-muted-foreground">{formatLabel(idea.content_format)} · {idea.media_type}</span></td><td className="p-3">{v2Preview(newest)}</td><td className="p-3 capitalize">{newest ? `Asset · ${newest.review_status}` : linkedBriefs.length ? `Brief · ${linkedBriefs[0].status.replaceAll("_", " ")}` : `Idea · ${idea.status.replaceAll("_", " ")}`}</td><td className="p-3">{linkedBriefs[0] ? <button type="button" className={buttonClass} onClick={() => setViewing(linkedBriefs[0])}>Brief</button> : "—"}</td><td className="p-3"><button type="button" className={buttonClass} aria-haspopup="dialog" onClick={() => setOpenAssetActions(idea.id)}>Actions</button>{openAssetActions === idea.id && createPortal(<Modal open onClose={() => setOpenAssetActions(null)} title={`Actions for ${idea.title}`}><div className="flex flex-wrap gap-2">{idea.status === "draft" && <button type="button" className={buttonClass} disabled={busy !== null} onClick={() => void act(() => supabase.rpc("request_human_idea_review_v6", { p_idea_id: idea.id }), "Exact idea review requested in Approval Inbox.", { id: idea.id, action: "approve" })}>Request idea review</button>}{idea.status === "approved" && <button type="button" className={buttonClass} disabled={busy !== null} onClick={() => void act(() => supabase.rpc("approve_idea_and_generate_brief", { p_idea_id: idea.id }), "Brief queued.", { id: idea.id, action: "brief" })}>Brief</button>}<button type="button" className={buttonClass} disabled={busy !== null} onClick={() => void deleteIdea(idea)}>Delete idea</button></div></Modal>, document.body)}</td></tr>
-          {open && createPortal(<Modal open onClose={() => setIdeaDetailId(null)} title={idea.title}><p className="text-xs text-muted-foreground">{idea.body ?? idea.source_question ?? "No idea detail recorded."}{idea.strategic_reason && ` · ${idea.strategic_reason}`}</p>{linkedBriefs.length === 0 && <p className="mt-2 text-xs text-muted-foreground">{idea.status === "briefed" ? "Brief being written." : "No brief yet."}</p>}{linkedBriefs.map((brief) => <div key={brief.id} className="mt-3 border-l border-border pl-3"><div className="flex flex-wrap items-center gap-2"><span className="text-xs text-muted-foreground">Brief</span><button type="button" className="text-brand-strong hover:underline" onClick={() => setViewing(brief)}>{brief.title}</button><span className="text-xs text-muted-foreground">{brief.status.replaceAll("_", " ")}</span>{(brief.status === "draft" || brief.status === "approved") && <button type="button" className={buttonClass} onClick={() => setBuilding(brief)}>Approve &amp; Build</button>}</div>{(assetsByBrief.get(brief.id) ?? []).map((asset) => <div key={asset.id} className="mt-2 flex flex-wrap items-center gap-2 border-l border-border pl-3 text-xs"><span>Asset version · {asset.title ?? "Untitled"} · {asset.review_status} · {packageForAsset(asset as CampaignAsset)}</span>{v2Preview(asset)}<button type="button" className={buttonClass} aria-expanded={openAssetActions === asset.id} onClick={() => setOpenAssetActions(openAssetActions === asset.id ? null : asset.id)}>Actions</button>{openAssetActions === asset.id && v2AssetActions(asset as CampaignAsset)}</div>)}</div>)}</Modal>, document.body)}
+        return <Fragment key={idea.id}><tr className="border-b border-border align-top"><td className="p-3"><button type="button" className="font-medium text-brand-strong hover:underline" aria-haspopup="dialog" onClick={() => setIdeaDetailId(idea.id)}>{idea.title}</button><span className="block text-xs text-muted-foreground">{formatLabel(idea.content_format)} · {idea.media_type}</span></td><td className="p-3">{v2Preview(newest)}</td><td className="p-3 capitalize">{newest ? `Asset · ${newest.review_status}` : linkedBriefs.length ? `Brief · ${linkedBriefs[0].status.replaceAll("_", " ")}` : `Idea · ${idea.status.replaceAll("_", " ")}`}</td><td className="p-3">{linkedBriefs[0] ? <button type="button" className={buttonClass} onClick={() => setViewing(linkedBriefs[0])}>Brief</button> : "—"}</td><td className="p-3"><button type="button" className={buttonClass} aria-haspopup="dialog" onClick={() => setOpenAssetActions(idea.id)}>Actions</button>{openAssetActions === idea.id && createPortal(<Modal open onClose={() => setOpenAssetActions(null)} title={`Actions for ${idea.title}`}><div className="flex flex-wrap gap-2"><button type="button" className={buttonClass} onClick={() => editIdea(idea)}>Edit</button>{idea.status === "draft" && <button type="button" className={buttonClass} disabled={busy !== null} onClick={() => void act(() => supabase.rpc("request_human_idea_review_v6", { p_idea_id: idea.id }), "Exact idea review requested in Approval Inbox.", { id: idea.id, action: "approve" })}>Request idea review</button>}{idea.status === "approved" && <button type="button" className={buttonClass} disabled={busy !== null} onClick={() => void act(() => supabase.rpc("approve_idea_and_generate_brief", { p_idea_id: idea.id }), "Brief queued.", { id: idea.id, action: "brief" })}>Brief</button>}<button type="button" className={buttonClass} disabled={busy !== null} onClick={() => void deleteIdea(idea)}>Delete idea</button></div></Modal>, document.body)}</td></tr>
+          {open && createPortal(<Modal open onClose={() => setIdeaDetailId(null)} title={idea.title}><div className="mb-4 flex items-center justify-between gap-2"><span className="text-sm text-muted-foreground">{formatLabel(idea.content_format)} · {idea.media_type}</span><button type="button" className={buttonClass} onClick={() => editIdea(idea)}>Edit</button></div>
+            <div className="space-y-3 text-sm">
+              {(idea.body ?? idea.source_question ?? "No idea detail recorded.").split(/\n\s*\n/).map((paragraph, index) => {
+                const section = /^(Campaign|Operator brief|Objective|Audience|Offer|Message|Channels|Intended channel|Format|Angle|Why this exists):\s*([\s\S]*)$/.exec(paragraph);
+                return <div key={index}>{section && <h3 className="font-semibold">{section[1]}</h3>}<p className="whitespace-pre-wrap leading-relaxed text-muted-foreground">{section ? section[2] : paragraph}</p></div>;
+              })}
+              {idea.strategic_reason && !idea.body?.includes(idea.strategic_reason) && <div><h3 className="font-semibold">Strategic reason</h3><p className="whitespace-pre-wrap text-muted-foreground">{idea.strategic_reason}</p></div>}
+            </div>{linkedBriefs.length === 0 && <p className="mt-2 text-xs text-muted-foreground">{idea.status === "briefed" ? "Brief being written." : "No brief yet."}</p>}{linkedBriefs.map((brief) => <div key={brief.id} className="mt-3 border-l border-border pl-3"><div className="flex flex-wrap items-center gap-2"><span className="text-xs text-muted-foreground">Brief</span><button type="button" className="text-brand-strong hover:underline" onClick={() => setViewing(brief)}>{brief.title}</button><span className="text-xs text-muted-foreground">{brief.status.replaceAll("_", " ")}</span>{(brief.status === "draft" || brief.status === "approved") && <button type="button" className={buttonClass} onClick={() => setBuilding(brief)}>Approve &amp; Build</button>}</div>{(assetsByBrief.get(brief.id) ?? []).map((asset) => <div key={asset.id} className="mt-2 flex flex-wrap items-center gap-2 border-l border-border pl-3 text-xs"><span>Asset version · {asset.title ?? "Untitled"} · {asset.review_status} · {packageForAsset(asset as CampaignAsset)}</span>{v2Preview(asset)}<button type="button" className={buttonClass} aria-expanded={openAssetActions === asset.id} onClick={() => setOpenAssetActions(openAssetActions === asset.id ? null : asset.id)}>Actions</button>{openAssetActions === asset.id && v2AssetActions(asset as CampaignAsset)}</div>)}</div>)}</Modal>, document.body)}
         </Fragment>;
       })}
       {routePositions !== undefined && visibleIdeas.length === 0 && <tr><td colSpan={5} className="p-6 text-center text-muted-foreground">No planned content for this route yet. Check the campaign plan or Content Production.</td></tr>}
@@ -328,7 +377,6 @@ export function CampaignContentPanel({ clientId, campaignId, contentCount, built
       </button>
     </div>}
     {contentCount > 0 && !builtAt && <p className="text-xs text-muted-foreground">Waiting for the planner before content ideas can be generated.</p>}
-    <button type="button" className={buttonClass} disabled={busy !== null} onClick={() => void refresh()}>Refresh content</button>
     {loading ? <p className="text-xs text-muted-foreground">Loading content…</p> : <>
       {contentCount > 0 && builtAt && ideas.length === 0 && <p className="text-xs text-muted-foreground">No campaign ideas yet.</p>}
       {ideas.map((idea) => {

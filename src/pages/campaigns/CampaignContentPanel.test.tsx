@@ -75,6 +75,7 @@ beforeEach(() => {
       eq: (...args: unknown[]) => { filters(table, ...args); return chain; },
       in: (...args: unknown[]) => { filters(table, ...args); return chain; },
       order: () => chain,
+      maybeSingle: async () => ({ data: { id: idea.id }, error: null }),
       then: (resolve: (value: unknown) => unknown) => Promise.resolve({
         error: null,
         data: table === "campaign_manifest_versions" ? [{ id: "manifest-1", version: 3 }] : table === "client_ideas"
@@ -357,4 +358,25 @@ it("shows recorded package bindings and labels historical links honestly", async
   show({ layout: "v2" });
   fireEvent.click(await screen.findByRole("button", { name: /WhatsApp photo triage/ }));
   expect(screen.getByText(/Asset version .*Package v3/)).toBeInTheDocument();
+});
+
+it("opens the idea editor from either dialog and saves only the campaign idea", async () => {
+  ideas = [{ ...idea, body: "Campaign: Christmas Sale\n\nAngle: Make booking easy." }];
+  show({ layout: "v2" });
+  fireEvent.click(await screen.findByRole("button", { name: idea.title }));
+  const detail = screen.getByRole("dialog", { name: idea.title });
+  expect(within(detail).getByRole("heading", { name: "Angle" })).toBeInTheDocument();
+  fireEvent.click(within(detail).getByRole("button", { name: "Edit" }));
+  expect(screen.getByRole("dialog", { name: "Edit content idea" })).toBeInTheDocument();
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Edit content idea" })).getByRole("button", { name: "Close dialog" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+  fireEvent.click(within(screen.getByRole("dialog", { name: `Actions for ${idea.title}` })).getByRole("button", { name: "Edit" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "New title" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save idea" }));
+  await waitFor(() => expect(update).toHaveBeenCalledWith({
+    title: "New title", body: "Campaign: Christmas Sale\n\nAngle: Make booking easy.",
+    strategic_reason: idea.strategic_reason,
+  }));
+  expect(filters).toHaveBeenCalledWith("client_ideas", "updated_at", idea.updated_at);
 });

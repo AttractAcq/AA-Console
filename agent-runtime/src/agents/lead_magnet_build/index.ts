@@ -6,6 +6,7 @@ import type { JobResult } from "../../orchestration/dispatch.js";
 import type { AgentJobRow } from "../../queue.js";
 import { appendEvent } from "../../queue.js";
 import { ProviderError, runAgentLoop } from "../../tools/anthropic.js";
+import { runCampaignSweepJob } from "../campaign_sweep/index.js";
 import { renderGuidePdf } from "./pdf.js";
 
 type Guide = { title: string; intro: string; sections: { title: string; body: string }[]; closing: string };
@@ -41,6 +42,9 @@ export async function runLeadMagnetBuildJob(
   sb: SupabaseClient, config: RuntimeConfig, agent: AgentRow,
   job: AgentJobRow, deadlineAt: number,
 ): Promise<JobResult> {
+  if (job.input_table === "client_campaigns" && job.params?.scope === "lead_magnet") {
+    return runCampaignSweepJob(sb, config, agent, job, deadlineAt);
+  }
   if (!job.client_id || job.input_table !== "lead_magnets" || !job.input_id) {
     return { ok: false, retryable: false, failureMessage: "A campaign magnet draft is required." };
   }

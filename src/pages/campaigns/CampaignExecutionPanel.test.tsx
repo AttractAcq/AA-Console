@@ -160,6 +160,7 @@ async function open(name = "Winter full-arch push") {
  * are not things to do by brushing past a button.
  */
 async function press(name: string, { confirm = true } = {}) {
+  await userEvent.click(screen.getByRole("tab", { name: "Overview" }));
   await userEvent.click(screen.getByRole("button", { name: "Action buttons" }));
   await userEvent.click(screen.getByRole("button", { name }));
   if (confirm) await userEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -223,6 +224,7 @@ describe("campaign pages", () => {
   it("closes the previous client's detail state when the route changes clients", async () => {
     const view = show([planned()], READY);
     await open();
+    await userEvent.click(screen.getByRole("tab", { name: "Overview" }));
     await userEvent.click(screen.getByRole("button", { name: "Action buttons" }));
     await userEvent.click(screen.getByRole("button", { name: "Launch" }));
     expect(screen.getByRole("dialog", { name: "Confirm campaign action" })).toBeInTheDocument();
@@ -248,6 +250,8 @@ describe("campaign pages", () => {
     show([planned()], READY);
     expect(await screen.findByRole("heading", { name: "Winter full-arch push" })).toBeInTheDocument();
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Overview", "Opportunity", "Plan", "Content", "Launch state"]);
+    expect(screen.queryByRole("button", { name: "Action buttons" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "Overview" }));
     await userEvent.click(screen.getByRole("button", { name: "Action buttons" }));
     await userEvent.click(screen.getByRole("button", { name: "Launch" }));
     expect(screen.getByRole("dialog", { name: "Confirm campaign action" })).toHaveTextContent("Launch");
@@ -437,6 +441,7 @@ describe("campaign pages", () => {
     expect(source.closest("p")).toHaveTextContent("Paid · Google Ads");
     // Launch is offered and refused rather than hidden: a paid route goes
     // live through approval, and a missing button does not say that.
+    await userEvent.click(screen.getByRole("tab", { name: "Overview" }));
     await userEvent.click(screen.getByRole("button", { name: "Action buttons" }));
     expect(screen.getByRole("button", { name: "Launch" })).toBeDisabled();
     expect(screen.getByText(/New routes require version-bound human approval/)).toBeInTheDocument();
@@ -460,6 +465,7 @@ describe("campaign pages", () => {
     await open();
     expect(screen.queryByText("Spring whitening")).not.toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Campaign plan" })).getByText("instagram, facebook")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "Overview" }));
     await userEvent.click(screen.getByRole("button", { name: "Action buttons" }));
     expect(screen.getByRole("button", { name: "Launch" })).toBeInTheDocument();
   });
@@ -479,6 +485,7 @@ describe("readiness", () => {
   it("will not let an unready campaign be launched", async () => {
     show();
     await open();
+    await userEvent.click(screen.getByRole("tab", { name: "Overview" }));
     await userEvent.click(screen.getByRole("button", { name: "Action buttons" }));
     expect(screen.getByRole("button", { name: "Launch" })).toBeDisabled();
     // Why it is refused, where the requirements are listed.
@@ -490,6 +497,7 @@ describe("readiness", () => {
   it("enables launch only when every requirement is met", async () => {
     show([planned()], READY);
     await open();
+    await userEvent.click(screen.getByRole("tab", { name: "Overview" }));
     await userEvent.click(screen.getByRole("button", { name: "Action buttons" }));
     expect(screen.getByRole("button", { name: "Launch" })).toBeEnabled();
     expect(screen.queryByText(/still missing/)).not.toBeInTheDocument();
@@ -500,6 +508,7 @@ describe("readiness", () => {
     // the same as everything passing.
     show([planned()], []);
     await open();
+    await userEvent.click(screen.getByRole("tab", { name: "Overview" }));
     await userEvent.click(screen.getByRole("button", { name: "Action buttons" }));
     expect(screen.getByRole("button", { name: "Launch" })).toBeDisabled();
   });
@@ -590,6 +599,7 @@ describe("campaign visibility", () => {
     rpc.mockResolvedValue({ data: null, error: { message: "Not permitted" } });
     expect(await screen.findByRole("alert")).toHaveTextContent("Failed to load readiness");
     await open();
+    await userEvent.click(screen.getByRole("tab", { name: "Overview" }));
     await userEvent.click(screen.getByRole("button", { name: "Action buttons" }));
     expect(screen.getByRole("button", { name: "Launch" })).toBeDisabled();
   });
@@ -1025,6 +1035,7 @@ describe("deleting a campaign", () => {
 
     // The page asks in its own dialog now, so the cascade is named on screen
     // rather than in a browser prompt nobody can style or read back.
+    await userEvent.click(screen.getByRole("tab", { name: "Overview" }));
     await userEvent.click(screen.getByRole("button", { name: "Action buttons" }));
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
     const dialog = screen.getByRole("dialog", { name: "Confirm campaign action" });
@@ -1044,6 +1055,7 @@ describe("deleting a campaign", () => {
   it("asks first, and does nothing if the answer is no", async () => {
     show([planned()], READY);
     await open();
+    await userEvent.click(screen.getByRole("tab", { name: "Overview" }));
     await userEvent.click(screen.getByRole("button", { name: "Action buttons" }));
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));

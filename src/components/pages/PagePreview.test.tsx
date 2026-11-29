@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PagePreview } from "./PagePreview";
 
 const HTML = "<!doctype html><html><body><h1>Straighter teeth by summer</h1></body></html>";
@@ -74,4 +74,15 @@ describe("what the panel shows", () => {
     show({ publishedUrl: null });
     expect(screen.getByText("not published")).toBeInTheDocument();
   });
+});
+
+it("saves an edited HTML draft from the Code tab", async () => {
+  const onSaveHtml = vi.fn(async () => {});
+  show({ onSaveHtml });
+  await userEvent.click(screen.getByRole("button", { name: "code" }));
+  const editor = screen.getByRole("textbox", { name: "Page HTML" });
+  expect(editor).toHaveValue(HTML);
+  await userEvent.type(editor, "Updated");
+  await userEvent.click(screen.getByRole("button", { name: "Save draft revision" }));
+  expect(onSaveHtml).toHaveBeenCalledWith(HTML + "Updated");
 });

@@ -527,6 +527,7 @@ function CampaignExecutionPanelContent() {
 
   // Same reasoning for a sweep in flight. request_campaign_sweep_v6 refuses a
   // second one anyway; this is so the button says so before it is pressed.
+  const magnetBuilds = new Set(inFlight.filter((job) => job.agent_key === "lead_magnet_build").map((job) => job.input_id));
   const sweeping = new Set(
     inFlight.filter((j) => j.agent_key === "campaign_sweep").map((j) => j.input_id),
   );
@@ -864,7 +865,7 @@ function CampaignExecutionPanelContent() {
               </dl>
             </section>
             <div className="mt-6 flex flex-wrap gap-1 border-b border-border" role="tablist" aria-label="Campaign sections">
-              {([["overview", "Overview"], ["opportunity", "Opportunity"], ...tabs] as Array<[string, string]>).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={v2Tab === id} onClick={() => setV2TabSelection({ campaignId, tab: id })} className={cn("border-b-2 px-4 py-2 text-sm", v2Tab === id ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>{label}</button>)}
+              {([["overview", "Overview"], ["opportunity", "Opportunity"], ...tabs] as Array<[string, string]>).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={v2Tab === id} onClick={() => { setActionsOpen(false); setV2TabSelection({ campaignId, tab: id }); }} className={cn("border-b-2 px-4 py-2 text-sm", v2Tab === id ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>{label}</button>)}
             </div>
             {v2Tab === "overview" && <section className="space-y-4 py-4" aria-label="Launch checklist">
               <h3 className="font-semibold">Jobs to do before launch</h3>
@@ -942,10 +943,10 @@ function CampaignExecutionPanelContent() {
               {packageState.approvals.length > 0 && <p className="mt-3 text-xs text-muted-foreground">Current-package approvals: {packageState.approvals.map((approval) => `${approval.action_key.replaceAll("_", " ")} · ${approval.status}`).join("; ")}</p>}
             </section>
             </section>}
-            <div className="relative mt-4">
+            {v2Tab === "overview" && <div className="relative mt-4">
               <Button onClick={() => setActionsOpen((open) => !open)}>Action buttons</Button>
               {actionsOpen && <CampaignActions campaign={c} checks={reqs} busy={busy} planning={planning.has(c.id)} onChoose={(kind) => setConfirmAction({ campaign: c, kind })} />}
-            </div>
+            </div>}
             {v2Tab === "plan" && <section className="space-y-4 py-4" aria-label="Campaign plan">
               <div className="flex flex-wrap justify-between gap-2"><div><h3 className="font-semibold">Campaign plan</h3><p className="text-xs text-muted-foreground">{c.built_at ? `Generated ${new Date(c.built_at).toLocaleString()}` : "Awaiting planner"}</p></div><div className="flex gap-2"><button type="button" className={buttonClass} onClick={() => setEditingPlan(c)}>Edit plan</button><button type="button" className={buttonClass} disabled={busy || planning.has(c.id)} onClick={() => setConfirmAction({ campaign: c, kind: "plan" })}>{c.built_at ? "Regenerate plan" : "Run planner"}</button></div></div>
               <dl className="grid gap-4 rounded-lg border border-border bg-card p-4 text-sm sm:grid-cols-2"><div><dt className="text-muted-foreground">Objective</dt><dd>{c.objective ?? "—"}</dd></div><div><dt className="text-muted-foreground">Audience</dt><dd>{c.audience ?? "—"}</dd></div><div><dt className="text-muted-foreground">Offer</dt><dd>{c.offer_summary ?? "—"}</dd></div><div><dt className="text-muted-foreground">Core message</dt><dd>{c.core_message ?? "—"}</dd></div><div><dt className="text-muted-foreground">Channels</dt><dd>{c.channels?.join(", ") || "—"}</dd></div><div><dt className="text-muted-foreground">Budget</dt><dd>{c.budget == null ? "—" : c.budget.toLocaleString()}</dd></div><div><dt className="text-muted-foreground">Dates</dt><dd>{c.starts_on ?? "—"} to {c.ends_on ?? "—"}</dd></div><div><dt className="text-muted-foreground">KPI</dt><dd>{c.kpi_metric ?? "—"}{c.kpi_target != null ? ` · target ${c.kpi_target}` : ""}</dd></div><div><dt className="text-muted-foreground">Content pieces</dt><dd>{c.content_count}</dd></div><div><dt className="text-muted-foreground">Required builds</dt><dd>{[c.needs_landing_page && "Landing page", c.needs_sales_agent && "Sales agent", c.needs_lead_magnet && "Lead magnet"].filter(Boolean).join(", ") || "None"}</dd></div></dl>
@@ -1036,31 +1037,31 @@ function CampaignExecutionPanelContent() {
             {v2Tab === "landing-page" && (!clientId || !(c.campaign_kind ? c.needs_landing_page : paid)) && <p className="py-4 text-sm text-muted-foreground">This plan does not require a landing page. Edit the plan to include one.</p>}
             {v2Tab === "sales-agent" && !(c.campaign_kind ? c.needs_sales_agent : paid) && <p className="py-4 text-sm text-muted-foreground">This plan does not require a sales agent. Edit the plan to include one.</p>}
             {v2Tab === "landing-page" && clientId && (c.campaign_kind ? c.needs_landing_page : paid) && <>
+              <PageBuilderPanel key={c.id} clientId={clientId} campaignId={c.id} campaignName={c.name} />
               {c.campaign_kind && <CampaignConversionWork clientId={clientId} campaignId={c.id}
                 needsPage needsAgent={false} visibleModule="page" />}
-              <PageBuilderPanel key={c.id} clientId={clientId} campaignId={c.id} campaignName={c.name} />
             </>}
             {v2Tab === "sales-agent" && (c.campaign_kind ? c.needs_sales_agent : paid) && <>
+              <SalesOverviewPanel key={c.id} campaignId={c.id} campaignName={c.name} />
               {c.campaign_kind && clientId && <CampaignConversionWork clientId={clientId} campaignId={c.id}
                 needsPage={false} needsAgent visibleModule="agent" />}
-              <SalesOverviewPanel key={c.id} campaignId={c.id} campaignName={c.name} />
             </>}
             {c.campaign_kind && v2Tab === "lead-magnet" && c.needs_lead_magnet && clientId && <>
-              <CampaignConversionWork clientId={clientId} campaignId={c.id}
-                needsPage={false} needsAgent={false} needsMagnet visibleModule="magnet" />
               <section className="space-y-4 py-4" aria-label="Campaign lead magnet studio">
                 <div className="rounded-lg border border-border bg-card p-4">
                   <h3 className="font-semibold">Build this campaign’s lead magnet</h3>
                   <p className="my-2 text-sm text-muted-foreground">
                     The campaign plan defines the magnet’s objective and audience. Approve that plan before building the file.
                   </p>
-                  {c.plan_approved_at ? <Button disabled={busy || sweeping.has(c.id)}
-                    onClick={() => void buildCampaignMagnet(c)}>Build lead magnet</Button>
+                  {c.plan_approved_at ? <Button disabled={busy || sweeping.has(c.id) || magnetBuilds.has(c.id)}
+                    onClick={() => void buildCampaignMagnet(c)}>{magnetBuilds.has(c.id) ? "Preparing lead magnet…" : "Build lead magnet"}</Button>
                     : <button type="button" className={buttonClass}
                         onClick={() => setV2TabSelection({ campaignId, tab: "plan" })}>Review campaign plan</button>}
                 </div>
                 <LeadMagnetStudioPanel key={c.id} campaignId={c.id} />
               </section>
+              <CampaignConversionWork clientId={clientId} campaignId={c.id}
+                needsPage={false} needsAgent={false} needsMagnet visibleModule="magnet" />
             </>}
             {paid && c.paid_platform === "meta" && (v2Tab === "meta-ads" || v2Tab === "paid") && clientId && <section className="py-4"><div className="rounded-lg border border-border bg-card p-4 text-sm"><h3 className="font-semibold">Meta paid handoff</h3><p className="mt-2 text-xs text-muted-foreground">{packageState.manifest ? `Current package v${packageState.manifest.version}. ` : "A planned package is required. "}{packageState.approvals.filter((approval) => approval.action_key === "meta_ad_build").map((approval) => `Meta ad build approval: ${approval.status}. `).join("") || "No Meta build approval is recorded for this package. "}Prepare the build sheet and approved creative for the human paid operator here. Export is not ad activation.</p><Link className="mt-2 inline-block text-xs text-brand-strong underline" to={`/clients/${clientId}/delivery/approval-inbox?tab=unified`}>Open Approval Inbox</Link>{c.meta_campaign_id && <p className="mt-2 text-xs">Meta campaign {c.meta_campaign_id}{c.meta_ad_set_id ? ` · ad set ${c.meta_ad_set_id}` : " · ad set pending"}{c.meta_built_at ? ` · recorded ${new Date(c.meta_built_at).toLocaleString()}` : ""}</p>}</div><div className="mt-3 flex justify-end"><Button onClick={() => setMetaToolsOpenFor((open) => open === c.id ? null : c.id)}>Build functionality</Button></div>{metaToolsOpen && <MetaBuildSection clientId={clientId} campaign={c} building={inFlight.some((job) => job.agent_key === "meta_build" && job.input_id === c.id)} onChanged={() => { void refresh(); void packageState.refresh(); }} externalActionsAvailable={false} handBuildAvailable showSheetInline />}</section>}
           </div>;

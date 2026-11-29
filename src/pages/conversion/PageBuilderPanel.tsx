@@ -14,6 +14,7 @@ import { ArchiveAction } from "../../components/ArchiveAction";
 import { PublishButton } from "../../components/sites/PublishButton";
 import { PageApprovalButton } from "../../components/sites/PageApprovalButton";
 import type { SiteRepo } from "../sites/readiness";
+import { htmlSafetyProblem } from "../../../agent-runtime/src/agents/landing_page/safety";
 import { PagePreview } from "../../components/pages/PagePreview";
 import { PagePolish } from "./PagePolish";
 import { createEndpoint } from "../../lib/leadCapture";
@@ -716,6 +717,19 @@ export function PageBuilderPanel({
                 publishedUrl={open.published_url}
                 builtAt={open.built_at}
                 title={open.title}
+                key={`${open.id}:${open.current_revision}`}
+                onSaveHtml={async (html) => {
+                  const problem = htmlSafetyProblem(html);
+                  if (problem) throw new Error(problem);
+                  if (open.current_revision === null) throw new Error("Build a page revision before editing the HTML.");
+                  const { error } = await supabase.rpc("save_page_html_draft_v1", {
+                    p_page_id: open.id,
+                    p_expected_revision: open.current_revision,
+                    p_html: html,
+                  });
+                  if (error) throw new Error(error.message);
+                  await refresh();
+                }}
               />
               {/* Polish happens here, before anything is pushed to a repo. A
                   page on a Pages-served branch is public the instant it lands,
