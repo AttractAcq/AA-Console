@@ -86,10 +86,10 @@ describe("openingStillsRoute", () => {
     expect(later.message).toMatch(/F6 or F7/);
   });
 
-  it("uses the same opening stills for a campaign video Story", () => {
-    const story = { media_type: "video", content_format: "story", format_code: "F6", frame_plan: plan };
-    expect(openingStillsRoute(story, "image", true)).toEqual(
-      openingStillsRoute({ ...story, content_format: "reel" }, "image"),
+  it.each(["story", "single"])("uses Reel opening stills for campaign video format %s", (format) => {
+    const placement = { media_type: "video", content_format: format, format_code: "F6", frame_plan: plan };
+    expect(openingStillsRoute(placement, "image", true)).toEqual(
+      openingStillsRoute({ ...placement, content_format: "reel" }, "image"),
     );
   });
 

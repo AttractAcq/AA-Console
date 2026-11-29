@@ -39,10 +39,10 @@ export function openingStillsRoute(
     frame_plan?: string[] | null;
   },
   generationMediaType: string,
-  campaignVideoStory = false,
+  campaignPlacement = false,
 ): OpeningStillsRoute {
   if (brief.media_type !== "video") return { kind: "standard" };
-  const motionBrief = campaignVideoStory && brief.content_format === "story"
+  const motionBrief = campaignPlacement && (brief.content_format === "story" || brief.content_format === "single")
     ? { ...brief, content_format: "reel" } : brief;
   if (!isPhase1ReelBrief(motionBrief)) {
     if (brief.content_format === "reel") {

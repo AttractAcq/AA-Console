@@ -96,8 +96,11 @@ export function sweepSteps(args: {
     const briefKey = `piece${n}_brief`;
     const createKey = `piece${n}_create`;
 
-    const productionParams = piece.media_type === "video" && piece.content_format === "story"
-      ? { campaign_video_story: true } : {};
+    const productionParams: Record<string, boolean> = {};
+    if (piece.media_type === "video") {
+      if (piece.content_format === "story") productionParams.campaign_video_story = true;
+      if (piece.content_format === "single") productionParams.campaign_video_single = true;
+    }
     const plannedId = args.plannedIdeaIds?.[index];
     if (piece.platform === "google_ads") {
       if (piece.route !== "paid" || piece.media_type !== "text"

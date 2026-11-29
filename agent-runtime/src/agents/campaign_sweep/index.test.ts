@@ -8,6 +8,7 @@ describe("campaign sweep uses planned ideas", () => {
   it.each([
     { magnetOnly: false, videoFormat: "reel" },
     { magnetOnly: false, videoFormat: "story" },
+    { magnetOnly: false, videoFormat: "single" },
     { magnetOnly: true, videoFormat: "reel" },
   ])("composes $videoFormat (magnet-only: $magnetOnly)", async ({ magnetOnly, videoFormat }) => {
     const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
@@ -79,7 +80,7 @@ describe("campaign sweep uses planned ideas", () => {
       "conversion_lead_magnet",
     ]);
     for (const step of steps.slice(0, 4)) {
-      expect(step.args.p_input_params).toEqual(videoFormat === "story" ? { campaign_video_story: true } : {});
+      expect(step.args.p_input_params).toEqual(videoFormat === "reel" ? {} : { [`campaign_video_${videoFormat}`]: true });
     }
     expect(steps[0]?.args).toMatchObject({ p_input_id: "idea-1", p_input_from_step_key: null });
     expect(steps[4]?.args).toMatchObject({ p_input_id: "idea-2", p_input_from_step_key: null });
