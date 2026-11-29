@@ -721,11 +721,20 @@ export function PageBuilderPanel({
                 onSaveHtml={async (html) => {
                   const problem = htmlSafetyProblem(html);
                   if (problem) throw new Error(problem);
-                  if (open.current_revision === null) throw new Error("Build a page revision before editing the HTML.");
-                  const { error } = await supabase.rpc("save_page_html_draft_v1", {
+                  const { data: current, error: readError } = await supabase.from("client_pages")
+                    .select("current_revision, meta_title, meta_description, body").eq("id", open.id).single();
+                  if (readError) throw new Error(readError.message);
+                  if (current.current_revision !== open.current_revision) {
+                    throw new Error("The page has a newer revision. Reopen the editor before saving.");
+                  }
+                  const { error } = await supabase.rpc("record_page_revision", {
                     p_page_id: open.id,
-                    p_expected_revision: open.current_revision,
                     p_html: html,
+                    p_source: "manual_edit",
+                    p_summary: "Edited HTML in the page builder",
+                    p_meta_title: current.meta_title ?? undefined,
+                    p_meta_description: current.meta_description ?? undefined,
+                    p_body: current.body ?? undefined,
                   });
                   if (error) throw new Error(error.message);
                   await refresh();

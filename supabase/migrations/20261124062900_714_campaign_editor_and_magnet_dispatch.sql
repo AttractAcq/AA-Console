@@ -36,27 +36,4 @@ begin
   );
 end $$;
 
--- Save against the revision the editor loaded, so newer work cannot be overwritten.
-create function public.save_page_html_draft_v1(p_page_id uuid, p_expected_revision integer, p_html text)
-returns integer language plpgsql security definer set search_path=pg_catalog,public as $$
-declare p public.client_pages%rowtype;
-begin
-  select * into p from public.client_pages where id=p_page_id for update;
-  if p.id is null or auth.role() is distinct from 'authenticated'
-     or public.current_role_of() is null or not public.can_access_client(p.client_id) then
-    raise exception 'Not permitted for this page.' using errcode='42501';
-  end if;
-  if p.current_revision is distinct from p_expected_revision then
-    raise exception 'The page has a newer revision. Reopen the editor before saving.' using errcode='23514';
-  end if;
-  if p_html is null or length(p_html)<800
-     or p_html ~* '<(script|iframe)\M|[[:space:]]on[a-z]+[[:space:]]*=' then
-    raise exception 'Enter a full HTML page without scripts, inline event handlers or iframes.' using errcode='23514';
-  end if;
-  return public.record_page_revision(p.id, p_html, 'manual_edit',
-    'Edited HTML in the page builder', null, p.meta_title, p.meta_description, p.body);
-end $$;
-revoke all on function public.save_page_html_draft_v1(uuid,integer,text) from public,anon;
-grant execute on function public.save_page_html_draft_v1(uuid,integer,text) to authenticated;
-
 commit;

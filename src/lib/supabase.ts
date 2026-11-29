@@ -14,18 +14,7 @@ if (!url || !key) {
  * key — safe to ship, since RLS decides who sees what. Never put a
  * service-role key in this app.
  */
-type ConsoleDatabase = Database & {
-  public: {
-    Functions: {
-      save_page_html_draft_v1: {
-        Args: { p_page_id: string; p_expected_revision: number; p_html: string };
-        Returns: number;
-      };
-    };
-  };
-};
-
-export const supabase = createClient<ConsoleDatabase>(url, key, {
+export const supabase = createClient<Database>(url, key, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 });
 
