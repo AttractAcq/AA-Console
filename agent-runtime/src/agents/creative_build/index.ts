@@ -12,7 +12,7 @@
 // Stage two renders it. For text briefs there is nothing to render — the
 // concept IS the deliverable — so stage one writes the copy and stops.
 //
-// A video story, and any reel that is not Phase 1, never reaches a render.
+// Campaign video Stories also use the Phase 1 opening-stills path.
 // Those are human work, and creative_generations rejects media_type video.
 // A Phase 1 reel (F6/F7) is the exception: its opening stills are queued as
 // an image generation, one still per shot, and rendered here. The reel
@@ -550,9 +550,9 @@ export async function runCreativeBuildJob(
   }
   const cardRequested = briefRequestsCard(typed);
   // A Phase 1 reel's opening stills are an image generation on a video brief.
-  // Every other video still stops here. Carousel, story and single never
-  // match, because their briefs are not video.
-  const route = openingStillsRoute(typed, String(generation.media_type));
+  // Campaign video Stories use the same image generation, with Story lineage.
+  const campaignVideoStory = typed.content_format === "story" && job.params?.campaign_video_story === true;
+  const route = openingStillsRoute(typed, String(generation.media_type), campaignVideoStory);
   if (route.kind === "refuse") {
     return { ok: false, retryable: false, failureMessage: route.message };
   }
@@ -674,7 +674,7 @@ export async function runCreativeBuildJob(
   if (isFramed) {
     const existingAssetId = await reusableFramedRenderAsset(
       sb, String(job.client_id), typed.id, renderId,
-      openingShots ? "video" : "image", openingShots ? "reel" : typed.content_format,
+      openingShots ? "video" : "image", openingShots && !campaignVideoStory ? "reel" : typed.content_format,
     );
     if (existingAssetId) {
       await attestCreativeAssetBytes(sb, String(job.client_id), existingAssetId);
@@ -1194,7 +1194,7 @@ Call ${submitTool.name} once when you are done.`;
       return { ok: false, retryable: error instanceof RecruitmentApprovalHold ? false : error instanceof RenderError ? error.retryable : true, failureMessage: message, usage };
     }
 
-    const filedFormat = openingShots ? "reel" : typed.content_format;
+    const filedFormat = openingShots && !campaignVideoStory ? "reel" : typed.content_format;
     // Reel keyframes contain no lettering. Do not tell the cut planner that
     // a headline was burned into them just because the concept named one.
     const filedFrames = openingShots

@@ -98,7 +98,7 @@ describe("the cut refuses before it spends anything", () => {
 
   it("refuses anything that is not a reel", async () => {
     const { sb } = harness({ asset: { ...REEL, content_format: "carousel", media_type: "image" } });
-    expect((await run(sb)).failureMessage).toMatch(/Only a reel is cut here/);
+    expect((await run(sb)).failureMessage).toMatch(/Only Reels and campaign video Stories/);
   });
 
   it("refuses a reel with no brief to cut against", async () => {

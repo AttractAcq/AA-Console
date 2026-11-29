@@ -96,6 +96,8 @@ export function sweepSteps(args: {
     const briefKey = `piece${n}_brief`;
     const createKey = `piece${n}_create`;
 
+    const productionParams = piece.media_type === "video" && piece.content_format === "story"
+      ? { campaign_video_story: true } : {};
     const plannedId = args.plannedIdeaIds?.[index];
     if (piece.platform === "google_ads") {
       if (piece.route !== "paid" || piece.media_type !== "text"
@@ -143,7 +145,7 @@ export function sweepSteps(args: {
       inputFromStepKey: plannedId ? null : ideaKey,
       inputId: plannedId ?? null,
       usesClientAsInput: false,
-      inputParams: {},
+      inputParams: productionParams,
     });
 
     steps.push({
@@ -154,7 +156,7 @@ export function sweepSteps(args: {
       inputFromStepKey: briefKey,
       inputId: null,
       usesClientAsInput: false,
-      inputParams: {},
+      inputParams: productionParams,
     });
     if (piece.media_type === "video") {
       const motionKey = `piece${n}_motion`;
@@ -162,13 +164,13 @@ export function sweepSteps(args: {
         stepKey: motionKey, agentKey: "video_build",
         dependencies: [briefKey, createKey], inputTable: "client_briefs",
         inputFromStepKey: briefKey, inputId: null, usesClientAsInput: false,
-        inputParams: {},
+        inputParams: productionParams,
       });
       steps.push({
         stepKey: `piece${n}_edit`, agentKey: "video_edit",
         dependencies: [motionKey], inputTable: "client_media_assets",
         inputFromStepKey: motionKey, inputId: null, usesClientAsInput: false,
-        inputParams: {},
+        inputParams: productionParams,
       });
     }
 

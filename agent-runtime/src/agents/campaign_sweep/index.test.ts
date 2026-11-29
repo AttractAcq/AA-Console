@@ -4,7 +4,11 @@ import { runCampaignSweepJob } from "./index.js";
 vi.mock("../../queue.js", () => ({ appendEvent: vi.fn(async () => undefined) }));
 
 describe("campaign sweep uses planned ideas", () => {
-  it.each([false, true])("composes the approved scope (magnet-only: %s)", async (magnetOnly) => {
+  it.each([
+    { magnetOnly: false, videoFormat: "reel" },
+    { magnetOnly: false, videoFormat: "story" },
+    { magnetOnly: true, videoFormat: "reel" },
+  ])("composes $videoFormat (magnet-only: $magnetOnly)", async ({ magnetOnly, videoFormat }) => {
     const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
     const campaign = {
       id: "campaign-1", client_id: "client-1", name: "Campaign", acquisition_mode: "both",
@@ -17,7 +21,7 @@ describe("campaign sweep uses planned ideas", () => {
     };
     const spec = { client_id: "client-1", campaign_id: "campaign-1", content_hash: "hash-1",
       pieces: [
-        { route: "organic", platform: "instagram", media_type: "video", content_format: "reel" },
+        { route: "organic", platform: "instagram", media_type: "video", content_format: videoFormat },
         { route: "paid", platform: "facebook", media_type: "image", content_format: "carousel" },
       ] };
     const sb = {
@@ -72,6 +76,9 @@ describe("campaign sweep uses planned ideas", () => {
       "piece2_brief", "piece2_create", "conversion_page", "conversion_sales_agent",
       "conversion_lead_magnet",
     ]);
+    for (const step of steps.slice(0, 4)) {
+      expect(step.args.p_input_params).toEqual(videoFormat === "story" ? { campaign_video_story: true } : {});
+    }
     expect(steps[0]?.args).toMatchObject({ p_input_id: "idea-1", p_input_from_step_key: null });
     expect(steps[4]?.args).toMatchObject({ p_input_id: "idea-2", p_input_from_step_key: null });
     expect(calls.find((call) => call.name === "create_workflow_run")?.args.p_input_snapshot)
