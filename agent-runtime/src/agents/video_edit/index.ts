@@ -107,8 +107,9 @@ export async function runVideoEditJob(
   if (assetError) return failed(`Could not load the reel: ${assetError.message}`, true);
   const asset = assetRow as AssetRow | null;
   if (!asset) return failed("That reel no longer exists.");
-  if (asset.content_format !== "reel" || asset.media_type !== "video") {
-    return failed("Only a reel is cut here.");
+  const campaignStory = asset.content_format === "story" && job.params?.campaign_video_story === true;
+  if ((asset.content_format !== "reel" && !campaignStory) || asset.media_type !== "video") {
+    return failed("Only Reels and campaign video Stories are cut here.");
   }
   if (!asset.brief_id) return failed("That reel has no brief, so there is nothing to cut it against.");
 
@@ -121,7 +122,10 @@ export async function runVideoEditJob(
     .maybeSingle();
   if (briefError) return failed(`Could not load the brief: ${briefError.message}`, true);
   const brief = briefRow as BriefForEdit | null;
-  if (!brief) return failed("That reel's brief no longer exists.");
+  if (!brief) return failed("The source video brief no longer exists.");
+  if (campaignStory && (brief.media_type !== "video" || brief.content_format !== "story")) {
+    return failed("The video Story asset is not linked to a video Story brief.");
+  }
   if (brief.sound_treatment && brief.sound_treatment !== "captions_only" && !brief.sound_asset_id) {
     return failed("The requested sound treatment has no approved audio source.");
   }

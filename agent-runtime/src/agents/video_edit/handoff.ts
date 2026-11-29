@@ -114,7 +114,7 @@ function numeric(value: number | string | null): number | null {
 
 function isReel(brief: BriefForEdit): boolean {
   if (brief.media_type !== null && brief.media_type !== "video") return false;
-  if (brief.content_format === "reel") return true;
+  if (brief.content_format === "reel" || brief.content_format === "story") return true;
   return brief.format_code === "F6" || brief.format_code === "F7";
 }
 

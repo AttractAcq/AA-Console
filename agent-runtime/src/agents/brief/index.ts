@@ -187,15 +187,18 @@ export async function runBriefJob(
   // The shape the campaign or the ideation chose for this piece. A carousel
   // brief is a different brief, not an image brief with a note on it.
   const contentFormat = idea.content_format ?? "single";
-  const reelProblem = reelBriefProblem(contentFormat, idea.media_type);
+  // Use the Reel shot schema for campaign Stories while retaining the idea's placement.
+  const briefFormat = idea.media_type === "video" && contentFormat === "story"
+    && job.params?.campaign_video_story === true ? "reel" : contentFormat;
+  const reelProblem = reelBriefProblem(briefFormat, idea.media_type);
   if (reelProblem) return { ok: false, retryable: false, failureMessage: reelProblem };
-  const visualBrand = idea.media_type === "image" || contentFormat === "reel"
+  const visualBrand = idea.media_type === "image" || briefFormat === "reel"
     ? await loadBrandProfile(sb, job.client_id) : null;
 
   const submitTool = briefSubmitTool(
     idea.media_type,
     usable.map((p) => p.ref_number ?? "").filter(Boolean),
-    contentFormat,
+    briefFormat,
   );
 
   const system = `You work for Attract Acquisition, a marketing agency. You write production briefs.
@@ -226,15 +229,15 @@ ${idea.strategic_reason ? `Why it matters: ${idea.strategic_reason}` : ""}
 ${idea.content_territory ? `Content territory: ${idea.content_territory}` : ""}
 ${campaignContext.text ? `\n${campaignContext.text}\n` : ""}
 ${pillarContext ? `\n${pillarContext}\n` : ""}
-${contentFormat === "reel"
-    ? reelPlannerNote()
+${briefFormat === "reel"
+    ? reelPlannerNote() + (contentFormat === "story" ? "\nProduce a short vertical Story with a clear opening and a CTA appropriate for Stories." : "")
     : `Format: ${idea.media_type}${idea.content_format && idea.content_format !== "single" ? ` — produced as a ${idea.content_format}, which is an ordered set of frames rather than one picture` : ""}`}
 
 BRAND STRATEGY — hold this point of view, respect what it says to avoid
 ${strategy || "(none on file)"}
 ${visualBrand?.never_do ? `\nVISUAL BRAND EXCLUSIONS — these override any idea or shot suggestion\n${visualBrand.never_do}\n` : ""}
 ${idea.media_type === "image" ? `\nVISUAL BRAND FOR THIS IMAGE — apply these recorded colours, type and treatments\n${brandConceptBlock(visualBrand)}\n` : ""}
-${contentFormat === "reel" && visualBrand ? `
+${briefFormat === "reel" && visualBrand ? `
 VISUAL BRAND PROFILE — authoritative for the rendered reel
 Primary: ${visualBrand.colour_primary ?? "unspecified"}; secondary: ${visualBrand.colour_secondary ?? "unspecified"}; accent: ${visualBrand.colour_accent ?? "unspecified"}; background: ${visualBrand.colour_background ?? "unspecified"}; text: ${visualBrand.colour_text ?? "unspecified"}.
 Heading font: ${visualBrand.font_heading ?? "unspecified"}; body font: ${visualBrand.font_body ?? "unspecified"}.
@@ -250,8 +253,8 @@ ${proof}
 ${identityWriterBlock(identity)}
 
 THE FIELDS
-${fieldsFor(idea.media_type, contentFormat).map(([name, description]) => `- ${name}: ${description}`).join("\n")}${
-  isMultiFrame(contentFormat)
+${fieldsFor(idea.media_type, briefFormat).map(([name, description]) => `- ${name}: ${description}`).join("\n")}${
+  isMultiFrame(briefFormat)
     ? `\n- frames: ${submitTool.inputSchema.properties.frames?.description ?? ""}`
     : ""
 }
@@ -296,7 +299,7 @@ Call ${submitTool.name} once when you are done.`;
     costUsd: result.usage.costUsd,
   };
 
-  const submitted = contentFormat === "reel"
+  const submitted = briefFormat === "reel"
     ? completeMissingFinalReelCaption(result.submitted)
     : result.submitted;
   if (pinnedProofId && proofIdForRef(usable, submitted.proof_ref) !== pinnedProofId) {
@@ -306,21 +309,21 @@ Call ${submitTool.name} once when you are done.`;
   // Composed from the fields rather than written separately: two outputs would
   // be free to disagree, and the one an editor reads would be the unvalidated
   // one. The markdown is a view of the structure.
-  const frames = framePlanColumns(submitted, contentFormat);
+  const frames = framePlanColumns(submitted, briefFormat);
   if (frames.problem) {
     // Retryable: the plan is the whole difference between a carousel brief
     // and an image brief. Filing one without it produces exactly the brief
     // this is here to stop, and nothing downstream would notice.
     return { ok: false, retryable: true, failureMessage: frames.problem, usage };
   }
-  const copyProblem = contentFormat === "reel"
+  const copyProblem = briefFormat === "reel"
     ? reelCopyProblem(submitted, visualBrand?.never_do ?? "", visualBrand
       ? [visualBrand.colour_primary, visualBrand.colour_secondary, visualBrand.colour_accent,
         visualBrand.colour_background, visualBrand.colour_text].filter((value): value is string => Boolean(value))
       : null) : null;
   if (copyProblem) return { ok: false, retryable: true, failureMessage: copyProblem, usage };
 
-  const body = composeBody(idea.media_type, submitted, contentFormat);
+  const body = composeBody(idea.media_type, submitted, briefFormat);
   if (body.length < 200) {
     return {
       ok: false,
@@ -339,7 +342,7 @@ Call ${submitTool.name} once when you are done.`;
     body,
     avatar_brief: idea.media_type === "video" ? composeAvatarBody(submitted) : null,
     editor_brief: idea.media_type === "video" ? composeEditorBody(submitted) : null,
-    ...briefColumns(idea.media_type, submitted, contentFormat),
+    ...briefColumns(idea.media_type, submitted, briefFormat),
     ...frames.columns,
     // The record, not just the prose. A brief that names its proof in words
     // cannot later answer "which proof produced revenue"; a foreign key can.

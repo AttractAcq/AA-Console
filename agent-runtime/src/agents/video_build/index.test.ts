@@ -526,7 +526,7 @@ describe("video_build", () => {
     const result = await runVideoBuildJob(sb, runtime, agent, job);
 
     expect(result.ok).toBe(false);
-    expect(result.failureMessage).toMatch(/not one/);
+    expect(result.failureMessage).toMatch(/supported Reel or campaign Story/);
     expect(events).toHaveLength(0);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
