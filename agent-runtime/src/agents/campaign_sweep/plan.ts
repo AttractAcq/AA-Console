@@ -75,6 +75,7 @@ export function sweepSteps(args: {
   campaignId: string;
   pieces?: readonly SweepPiece[];
   plannedIdeaIds?: readonly string[];
+  filedBriefs?: ReadonlyMap<string, string>;
 }): SweepStep[] {
   const routes: Route[] = [
     ...Array.from({ length: args.organicCount }, () => "organic" as Route),
@@ -102,6 +103,7 @@ export function sweepSteps(args: {
       if (piece.content_format === "single") productionParams.campaign_video_single = true;
     }
     const plannedId = args.plannedIdeaIds?.[index];
+    const filedBriefId = plannedId ? args.filedBriefs?.get(plannedId) : undefined;
     if (piece.platform === "google_ads") {
       if (piece.route !== "paid" || piece.media_type !== "text"
         || piece.content_format !== "single" || !plannedId) {
@@ -140,7 +142,7 @@ export function sweepSteps(args: {
       },
     });
 
-    steps.push({
+    if (!filedBriefId) steps.push({
       stepKey: briefKey,
       agentKey: "brief",
       dependencies: plannedId ? [] : [ideaKey],
@@ -154,10 +156,10 @@ export function sweepSteps(args: {
     steps.push({
       stepKey: createKey,
       agentKey: "creative_build",
-      dependencies: [briefKey],
+      dependencies: filedBriefId ? [] : [briefKey],
       inputTable: "client_briefs",
-      inputFromStepKey: briefKey,
-      inputId: null,
+      inputFromStepKey: filedBriefId ? null : briefKey,
+      inputId: filedBriefId ?? null,
       usesClientAsInput: false,
       inputParams: productionParams,
     });
@@ -165,8 +167,8 @@ export function sweepSteps(args: {
       const motionKey = `piece${n}_motion`;
       steps.push({
         stepKey: motionKey, agentKey: "video_build",
-        dependencies: [briefKey, createKey], inputTable: "client_briefs",
-        inputFromStepKey: briefKey, inputId: null, usesClientAsInput: false,
+        dependencies: filedBriefId ? [createKey] : [briefKey, createKey], inputTable: "client_briefs",
+        inputFromStepKey: filedBriefId ? null : briefKey, inputId: filedBriefId ?? null, usesClientAsInput: false,
         inputParams: productionParams,
       });
       steps.push({
