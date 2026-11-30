@@ -50,6 +50,9 @@ const blockedSiblingQaMigration = () => readFile(new URL(
 const motionLineageMigration = () => readFile(new URL(
   "../../supabase/migrations/20261015100000_210_v5_motion_followup_lineage.sql", import.meta.url,
 ), "utf8");
+const campaignMotionFollowupMigration = () => readFile(new URL(
+  "../../supabase/migrations/20261124063200_717_campaign_motion_followup.sql", import.meta.url,
+), "utf8");
 const recentIdeaMigration = () => readFile(new URL(
   "../../supabase/migrations/20261015110000_211_v5_recent_idea_diversity.sql", import.meta.url,
 ), "utf8");
@@ -315,11 +318,19 @@ describe("v5 workflow spine", () => {
       .rejects.toThrow(/No premature motion QA block/);
   });
 
-  it("atomically hands a paid motion step to each scheduled clip collector", async () => {
-    const briefId = "33333333-3333-4333-8333-333333333335";
+  it.each(["daily_content_package", "campaign_sweep"])("hands %s motion to each scheduled clip collector", async (kind) => {
+    await db.exec(await campaignMotionFollowupMigration());
+    const briefId = crypto.randomUUID();
     await db.exec(`insert into client_briefs (id,client_id,body,content_format,media_type,format_code)
       values ('${briefId}','${CLIENT}','Six complete opening shots for a reel.','reel','video','F7')`);
-    const run = await makeRun("motion-collector-lineage");
+    const run = await makeRun(`motion-collector-lineage-${kind}`);
+    if (kind === "campaign_sweep") {
+      // This fixture stops before migration 310, which added campaign_sweep.
+      await db.exec(`alter table workflow_runs drop constraint workflow_runs_kind_check;
+        alter table workflow_runs add constraint workflow_runs_kind_check
+        check (kind in ('daily_content_package', 'client_launch_package', 'campaign_sweep'))`);
+      await db.query("update workflow_runs set kind=$1 where id=$2", [kind, run.id]);
+    }
     const step = await service<{ id: string }>(`select id from add_workflow_agent_step(
       '${run.id}','reel_motion','{}','video_build','client_briefs','${briefId}')`);
     await seal(run.id);

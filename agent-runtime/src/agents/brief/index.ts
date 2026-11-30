@@ -259,6 +259,7 @@ ${fieldsFor(idea.media_type, briefFormat).map(([name, description]) => `- ${name
     : ""
 }
 
+${briefFormat === "reel" ? "For every shot, describe only what the generator should show. Use blank screens, unmarked pages and unlettered props. Put all exact wording, headlines and CTAs in the editor caption script. For example, replace a handwritten quote in shot 6 with a hand sliding an unmarked sheet across a desk, then put the quote in SHOT 6 of the script." : ""}
 Call ${submitTool.name} once when you are done.`;
 
   await appendEvent(sb, job.id, `Writing brief for "${idea.title}".`);
