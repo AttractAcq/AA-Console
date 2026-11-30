@@ -277,7 +277,7 @@ export function SalesOverviewPanel({ campaignId, campaignName }: { campaignId?: 
             <thead className="bg-muted"><tr><th className="p-3">Sales agent</th><th className="p-3">Status</th><th className="p-3">Package</th><th className="p-3">Actions</th></tr></thead>
             <tbody>{visibleAgents.map((agent) => <tr key={agent.id} className="border-t border-border">
               <td className="p-3 font-medium">{agent.name}</td>
-              <td className="p-3">{liveStateOf(agent, builds[agent.id]).label}</td>
+              <td className="p-3">{liveStateOf(agent, builds[agent.id]).label}<span className="block text-xs text-muted-foreground">Public approval: {agent.approved_at ? "approved" : "not approved"}</span></td>
               <td className="p-3">{linkedAgentVersions[agent.id] ? `v${linkedAgentVersions[agent.id]}` : "—"}</td>
               <td className="p-3">
                 <Button aria-haspopup="dialog" onClick={() => setActionsAgentId(agent.id)}>Actions</Button>
