@@ -24,7 +24,9 @@ returns uuid language plpgsql security definer
 set search_path=pg_catalog,public as $$
 declare b public.client_briefs%rowtype; digest text; prior uuid; args jsonb;
 begin
-  if auth.role() is distinct from 'service_role' then raise insufficient_privilege; end if;
+  if auth.role() is distinct from 'service_role' and not coalesce(public.is_human_admin(),false) then
+    raise insufficient_privilege;
+  end if;
   if p_profile is null or p_profile not in ('social','motion') then
     raise exception 'Choose the social or motion render profile.' using errcode='23514';
   end if;
@@ -51,5 +53,33 @@ revoke all on function mcp_internal.queue_local_video_render_v1(uuid,uuid,timest
   from public,anon,authenticated,service_role;
 grant execute on function mcp_internal.queue_local_video_render_v1(uuid,uuid,timestamptz,text)
   to service_role;
+
+-- A single campaign video can be rendered directly from its reviewed brief.
+-- The campaign and idea establish ownership before a job enters the queue.
+create function public.request_campaign_local_video_v1(
+  p_campaign_id uuid,p_brief_id uuid,p_expected_updated_at timestamptz
+) returns uuid language plpgsql security definer
+set search_path=pg_catalog,public as $
+declare c public.client_campaigns%rowtype;
+begin
+  if auth.role() is distinct from 'authenticated' or not coalesce(public.is_human_admin(),false) then
+    raise insufficient_privilege;
+  end if;
+  select * into c from public.client_campaigns where id=p_campaign_id for update;
+  if not found or c.archived_at is not null or not exists (
+    select 1 from public.client_briefs b join public.client_ideas i on i.id=b.source_idea_id
+    where b.id=p_brief_id and b.client_id=c.client_id
+      and i.client_id=c.client_id and i.campaign_id=c.id
+  ) then
+    raise exception 'This video brief does not belong to the active campaign.' using errcode='23514';
+  end if;
+  if not exists (select 1 from public.agents where agent_key='local_video_render' and paused=false) then
+    raise exception 'The local video render worker is paused.' using errcode='55000';
+  end if;
+  return mcp_internal.queue_local_video_render_v1(c.client_id,p_brief_id,p_expected_updated_at,'social');
+end $;
+revoke all on function public.request_campaign_local_video_v1(uuid,uuid,timestamptz)
+  from public,anon,authenticated,service_role;
+grant execute on function public.request_campaign_local_video_v1(uuid,uuid,timestamptz) to authenticated;
 
 commit;
