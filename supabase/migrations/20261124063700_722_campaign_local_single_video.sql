@@ -24,7 +24,7 @@ begin
       where id=p_resolved_input and client_id=p_run.client_id for update;
     if not found or v_brief.status is distinct from 'approved'
       or v_brief.media_type is distinct from 'video'
-      or coalesce(v_brief.content_format, '') not in ('single','story','reel')
+      or coalesce(v_brief.content_format::text, '') not in ('single','story','reel')
       or nullif(btrim(v_brief.script),'') is null
       or coalesce(cardinality(v_brief.frame_plan),0)=0 then
       raise exception 'Approve the exact video brief with its storyboard before generating.';
