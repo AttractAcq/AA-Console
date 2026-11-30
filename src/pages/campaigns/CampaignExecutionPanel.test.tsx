@@ -311,10 +311,13 @@ describe("campaign pages", () => {
       needs_lead_magnet: false })]);
     expect(await screen.findByRole("heading", { name: "Winter full-arch push" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "Paid" }));
-    expect(screen.getByRole("region", { name: "Campaign production work" })).toBeInTheDocument();
+    expect(screen.queryByText("Campaign production work")).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Paid operator pack" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "Launch" }));
     expect(screen.getByRole("region", { name: "Campaign package readiness" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Campaign production work" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByText("Campaign production work"));
+    expect(await screen.findByRole("region", { name: "Campaign production work" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Launch paid operator pack" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add operator bundle" })).toBeInTheDocument();
   });
@@ -1275,7 +1278,7 @@ describe("sweeping a plan into work", () => {
   it("says how many pieces the chain will cover", async () => {
     show([approved({ content_count: 1 })]);
     await open();
-    expect(await plan().findByText(/1 piece\b/)).toBeInTheDocument();
+    expect(await plan().findByRole("button", { name: "Generate all campaign assets" })).toHaveAttribute("title", "Generate 1 piece of planned content");
   });
 
   it("will not queue a second while one is in flight", async () => {
