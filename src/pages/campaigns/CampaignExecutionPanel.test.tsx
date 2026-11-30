@@ -1254,7 +1254,7 @@ describe("sweeping a plan into work", () => {
     show([planned()]);
     await open();
     expect(await plan().findByRole("button", { name: "Generate all campaign assets" })).toBeDisabled();
-    expect(plan().getByText(/Approve the plan first/)).toBeInTheDocument();
+    expect(plan().getByRole("button", { name: "Generate all campaign assets" })).toHaveAttribute("title", "Approve the plan first");
   });
 
   it("queues the sweep by campaign id, and nothing else", async () => {
