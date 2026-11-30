@@ -1189,3 +1189,75 @@ describe("v5 workflow spine", () => {
     expect(await service(`select capture_ideation_learning_context('${job.id}')`)).toEqual(first);
   });
 });
+
+it("queues a local Campaign Factory Single and accepts its unchanged private MP4", async () => {
+  const migrations = new URL("../../supabase/migrations/", import.meta.url);
+  const briefId = "33333333-3333-4333-8333-333333333399";
+  const objectId = "44444444-4444-4444-8444-444444444499";
+  const receipt = "a".repeat(64);
+  await db.exec(`
+    alter table workflow_runs drop constraint workflow_runs_kind_check;
+    create schema mcp_internal;
+    create schema storage;
+    create table storage.objects(id uuid primary key,bucket_id text,name text,version text,updated_at timestamptz,metadata jsonb);
+    alter table agents add column name text,add column initials text,add column domain text,
+      add column description text,add column requires_upstream text[];
+    alter table agent_jobs add column lease_owner text, add column lease_until timestamptz;
+    alter table client_briefs add column status text,add column script text,add column frame_plan text[],
+      add column call_to_action text,add column updated_at timestamptz default now();
+    alter table client_media_assets alter column id set default gen_random_uuid(),
+      add column edit_stage text,add column width integer,add column height integer,
+      add column duration_sec numeric,add column edit_plan jsonb,add column delivery_bytes_sha256 text;
+    create function refresh_delivery_entity_v6(text,text,uuid) returns void language plpgsql as $$begin return; end$$;
+    create view delivery_source_catalog_v6 as
+      select 'content_asset'::text as entity_kind,id::text as source_key,client_id,
+        delivery_bytes_sha256 as fingerprint from client_media_assets;
+    insert into client_briefs(id,client_id,title,body,status,script,frame_plan,call_to_action,media_type,content_format)
+      values ('${briefId}','${CLIENT}','Test video','Test body','draft','SHOT 1: Book a call.',
+        array['{"duration_sec":3}'],'Book a call.','video','single');
+  `);
+  const base = await readFile(new URL("20261124053800_663_generated_creative_rights_declaration.sql", migrations), "utf8");
+  const start = base.indexOf("create table public.generated_creative_storage_attestations_v8");
+  const end = base.indexOf("create table public.generated_creative_rights_declarations_v8");
+  await db.exec(base.slice(start, end));
+  for (const name of [
+    "20261124063400_719_local_video_job_intake.sql",
+    "20261124063500_720_local_video_review_filing.sql",
+    "20261124063600_721_local_video_worker_rpc.sql",
+    "20261124063700_722_campaign_local_single_video.sql",
+  ]) await db.exec(await readFile(new URL(name, migrations), "utf8"));
+
+  const campaignWorkflow = await readFile(new URL("20261105020000_310_the_campaign_sweep_is_a_workflow_kind.sql", migrations), "utf8");
+  const runFunction = campaignWorkflow.indexOf("create or replace function public.create_workflow_run");
+  await db.exec(campaignWorkflow.slice(runFunction).split("\n$$;", 1)[0] + "\n$$;");
+  const run = await service<{ id: string }>(`select id from create_workflow_run(
+    '${CLIENT}', 'campaign_sweep', 'v7.sweep.2', 'local-video-test', '{"local_single_video":true}',
+    timestamptz '2099-01-01 09:00+00', '${CAMPAIGN}', 'local-video-test', '${ADMIN}')`);
+  const step = await service<{ id: string }>(`select id from add_workflow_agent_step(
+    '${run.id}','piece1_edit','{}','local_video_render','client_briefs','${briefId}')`);
+  const queue = `select enqueue_workflow_step_job(r,s,'${briefId}') as id
+    from workflow_runs r join workflow_steps s on s.run_id=r.id where s.id='${step.id}'`;
+  await expect(service(queue)).rejects.toThrow("Approve the exact Single video brief");
+  await db.exec(`update client_briefs set status='approved' where id='${briefId}'`);
+  const job = await service<{ id: string }>(queue);
+  await db.exec(`
+    update agent_jobs set status='running',lease_owner='worker',lease_until=now()+interval '1 hour' where id='${job.id}';
+    insert into storage.objects select '${objectId}','client-media',
+      '${CLIENT}/video/approved-briefs/${briefId}/'||(params->>'approval_digest')||'/social.mp4',
+      'v1',now(),'{"size":2048}' from agent_jobs where id='${job.id}';
+  `);
+  const file = `select file_local_video_worker_render_v1('${job.id}','worker','${receipt}',
+    2048,1080,1920,30,90,id,version,updated_at) as id from storage.objects where id='${objectId}'`;
+  const asset = await service<{ id: string }>(file);
+  expect(await service(file)).toEqual(asset);
+  await db.exec(`
+    update agent_jobs set status='completed' where id='${job.id}';
+    update workflow_steps set status='needs_internal_qa',job_id='${job.id}',resolved_input_id='${briefId}' where id='${step.id}';
+    update workflow_runs set status='needs_internal_qa',sealed_at=now() where id='${run.id}';
+  `);
+  expect(await service("select * from accept_ready_campaign_workflow_steps_v7()"))
+    .toEqual({ steps_accepted: 1, steps_blocked: 0 });
+  expect(await one(`select a.review_status,a.delivery_bytes_sha256,w.record_id
+    from client_media_assets a join workflow_artifacts w on w.record_id=a.id where a.id='${asset.id}'`))
+    .toEqual({ review_status: "pending", delivery_bytes_sha256: receipt, record_id: asset.id });
+});
