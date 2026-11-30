@@ -95,6 +95,7 @@ export function SalesOverviewPanel({ campaignId, campaignName }: { campaignId?: 
   // a setter than for a nurture agent.
   const [briefRole, setBriefRole] = useState("inbound_qualifier");
   const [actionsAgentId, setActionsAgentId] = useState<string | null>(null);
+  const [editingAgent, setEditingAgent] = useState<SalesAgent | null>(null);
   const [buildingAgent, setBuildingAgent] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ kind: "approve" | "revoke"; agent: SalesAgent } | null>(
@@ -288,7 +289,21 @@ export function SalesOverviewPanel({ campaignId, campaignName }: { campaignId?: 
                       setActionsAgentId(null);
                       setConfirm({ kind: agent.approved_at ? "revoke" : "approve", agent });
                     }}>{agent.approved_at ? "Revoke approval" : "Request public-use review"}</Button>}
-                    {!agent.built_at && <Button disabled={buildingAgent || !clientId} onClick={async () => {
+                    {!agent.built_at && !["queued", "running"].includes(builds[agent.id]?.status ?? "") && <>
+                      <Button onClick={() => { setActionsAgentId(null); setEditingAgent(agent); }}>Edit draft</Button>
+                      <Button disabled={busy || !clientId} onClick={async () => {
+                        if (!clientId || !window.confirm("Delete this unbuilt sales agent draft?")) return;
+                        setBusy(true);
+                        try {
+                          const { data, error } = await supabase.from("client_sales_agents").delete()
+                            .eq("client_id", clientId).eq("id", agent.id).is("built_at", null).select("id").maybeSingle();
+                          setNotice(error?.message ?? (data ? "Sales agent draft deleted." : "This draft is no longer available to delete."));
+                          setActionsAgentId(null);
+                          void refresh();
+                        } finally { setBusy(false); }
+                      }}>Delete draft</Button>
+                    </>}
+                    {!agent.built_at && <Button disabled={buildingAgent || !clientId || ["queued", "running"].includes(builds[agent.id]?.status ?? "")} onClick={async () => {
                       if (!clientId) return;
                       setBuildingAgent(true);
                       try {
@@ -458,6 +473,27 @@ export function SalesOverviewPanel({ campaignId, campaignName }: { campaignId?: 
           })}
         </div>
       )}
+
+      <FormModal
+        open={editingAgent !== null}
+        onClose={() => setEditingAgent(null)}
+        title="Edit sales agent draft"
+        submitLabel="Save"
+        fields={[
+          { name: "name", label: "Name", kind: "text", required: true },
+          { name: "purpose", label: "Purpose", kind: "textarea", required: true },
+        ]}
+        initialValues={editingAgent ? { name: editingAgent.name, purpose: editingAgent.purpose } : undefined}
+        onSubmit={async (values) => {
+          if (!clientId || !editingAgent) throw new Error("No sales agent selected.");
+          const { data, error } = await supabase.from("client_sales_agents").update({
+            name: String(values.name).trim(), purpose: String(values.purpose).trim(),
+          }).eq("client_id", clientId).eq("id", editingAgent.id).is("built_at", null).select("id").maybeSingle();
+          if (error) throw new Error(error.message);
+          if (!data) throw new Error("This draft is no longer available to edit.");
+        }}
+        onSaved={() => { setEditingAgent(null); void refresh(); }}
+      />
 
       <FormModal
         open={buildOpen}
