@@ -396,6 +396,19 @@ export function PageBuilderPanel({
                 <Button aria-haspopup="dialog" onClick={() => setActionsPageId(p.id)}>Actions</Button>
                 {actionsPageId === p.id && <Modal open title={`Actions for ${p.title}`} onClose={() => setActionsPageId(null)}>
                   <div className="flex flex-wrap items-center gap-2">{p.html && <Button onClick={() => { setActionsPageId(null); setOpenId(p.id); }}>Edit page</Button>}
+                  {p.html && <Button disabled={!clientId || busyPageId !== null} onClick={async () => {
+                    if (!clientId) return;
+                    setBusyPageId(p.id);
+                    setActionError(null);
+                    try {
+                      const { error } = await supabase.rpc("enqueue_agent_job", {
+                        p_agent_key: "page_audit", p_client_id: clientId, p_input_table: "client_pages", p_input_id: p.id,
+                      });
+                      if (error) setActionError(error.message);
+                      else setNotice("Page audit queued. Open the page to review suggested edits in Polish.");
+                      setActionsPageId(null);
+                    } finally { setBusyPageId(null); }
+                  }}>Suggest edits</Button>}
                   {!p.html && <Button disabled={busyPageId !== null || !clientId} onClick={async () => {
                     if (!clientId) return;
                     setBusyPageId(p.id);
