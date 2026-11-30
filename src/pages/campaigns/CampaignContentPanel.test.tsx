@@ -395,7 +395,7 @@ it("routes the Organic Generate action for an approved reel into its local video
 it("approves the exact Organic video brief before opening local generation", async () => {
   briefRows = [{ ...brief, media_type: "video", status: "draft", updated_at: idea.updated_at }];
   show({ route: "organic", routePositions: [1], layout: "v2" });
-  fireEvent.click(await screen.findByRole("button", { name: "Brief", exact: true }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Brief$/ }));
   fireEvent.click(screen.getByRole("button", { name: "Approve brief" }));
   const generate = await screen.findByRole("button", { name: "Generate video" });
   expect(filters).toHaveBeenCalledWith("client_briefs", "updated_at", idea.updated_at);
