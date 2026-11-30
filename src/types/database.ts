@@ -45169,6 +45169,22 @@ export type Database = {
         }
         Returns: string
       }
+      file_local_video_worker_render_v1: {
+        Args: {
+          p_file_bytes: number
+          p_fps: number
+          p_frames: number
+          p_height: number
+          p_job_id: string
+          p_lease_owner: string
+          p_object_id: string
+          p_object_updated_at: string
+          p_object_version: string
+          p_sha256: string
+          p_width: number
+        }
+        Returns: string
+      }
       file_reviewed_proof_text: {
         Args: {
           p_actor_id: string
@@ -45905,6 +45921,10 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      local_video_worker_input_v1: {
+        Args: { p_job_id: string; p_lease_owner: string }
+        Returns: Json
       }
       lock_down_definer_functions: { Args: never; Returns: number }
       main_offer_source_current_v7: {
