@@ -1,0 +1,54 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { writeFile } from "node:fs/promises";
+import { runApprovedBriefJob } from "./approved-job.mjs";
+
+const job = {
+  clientId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  briefId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  approvalDigest: "a".repeat(64), profile: "social",
+};
+const bytes = Buffer.from("mock render");
+const receipt = { bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };
+
+function fixture() {
+  let saved;
+  const calls = [];
+  const brief = { id: job.briefId, client_id: job.clientId, approval_digest: job.approvalDigest,
+    status: "approved", media_type: "video", content_format: "reel",
+    script: "SHOT 1: Book a call.", frame_plan: [{ duration_sec: 3 }] };
+  const ports = {
+    job,
+    bucket: {
+      async download() { return saved ? { data: new Blob([saved]) } : { error: { statusCode: "404" } }; },
+      async upload(_key, data) { calls.push("upload"); saved = data; return {}; },
+    },
+    async loadApprovedBrief() { return { ...brief }; },
+    async render({ output }) { calls.push("render"); await writeFile(output, bytes); return { receipt }; },
+    async probe() { calls.push("probe"); return receipt; },
+    async fileForReview(payload) { calls.push("file"); return payload; },
+  };
+  return { brief, calls, ports };
+}
+
+test("uploads verified bytes and reuses the same private render on retry", async () => {
+  const { calls, ports } = fixture();
+  const first = await runApprovedBriefJob(ports);
+  const second = await runApprovedBriefJob(ports);
+  assert.deepEqual(second, first);
+  assert.ok(first.key.startsWith(job.clientId));
+  assert.deepEqual(calls, ["render", "upload", "file", "probe", "file"]);
+});
+
+test("stops stale approvals before sending bytes or filing a review item", async () => {
+  const { brief, calls, ports } = fixture();
+  const render = ports.render;
+  ports.render = async (args) => {
+    const result = await render(args);
+    brief.status = "draft";
+    return result;
+  };
+  await assert.rejects(runApprovedBriefJob(ports), /approval is no longer current/);
+  assert.deepEqual(calls, ["render"]);
+});
