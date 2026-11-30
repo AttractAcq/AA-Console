@@ -6,6 +6,16 @@ insert into public.agents(agent_key,name,initials,domain,description,requires_up
 values ('local_video_render','Local video render','LV','content_production',
   'Renders an exact approved brief through the local HTML and FFmpeg worker.','{}'::text[],true);
 
+create function mcp_internal.local_video_brief_digest_v1(b public.client_briefs)
+returns text language sql stable set search_path=pg_catalog,public set timezone='UTC' as $$
+  select encode(sha256(convert_to(jsonb_build_object(
+    'id',b.id,'client_id',b.client_id,'updated_at',b.updated_at,'status',b.status,
+    'media_type',b.media_type,'content_format',b.content_format,'script',b.script,
+    'frame_plan',b.frame_plan,'call_to_action',b.call_to_action)::text,'UTF8')),'hex')
+$$;
+revoke all on function mcp_internal.local_video_brief_digest_v1(public.client_briefs)
+  from public,anon,authenticated,service_role;
+
 -- Internal module adapters call this after resolving the intended brief.
 -- Locking the brief serializes requests for the same approved revision.
 create function mcp_internal.queue_local_video_render_v1(
@@ -26,10 +36,7 @@ begin
     or nullif(btrim(b.script),'') is null or coalesce(cardinality(b.frame_plan),0)=0 then
     raise exception 'The exact approved video brief or shot plan is unavailable.' using errcode='23514';
   end if;
-  digest:=encode(sha256(convert_to(jsonb_build_object(
-    'id',b.id,'client_id',b.client_id,'updated_at',b.updated_at,'status',b.status,
-    'media_type',b.media_type,'content_format',b.content_format,'script',b.script,
-    'frame_plan',b.frame_plan,'call_to_action',b.call_to_action)::text,'UTF8')),'hex');
+  digest:=mcp_internal.local_video_brief_digest_v1(b);
   args:=jsonb_build_object('approval_digest',digest,'profile',p_profile);
   select id into prior from public.agent_jobs
     where client_id=b.client_id and input_id=b.id and input_table='client_briefs'

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "migrationSourceDigest": "774728f88e4a2713e52e3317aa102298629070e6e04435a1f2b9f02acbc54ea8",
+  "migrationSourceDigest": "435ed3bc33a796621aeb5cf2ad112bf5ff57ca0717a37df6d5f02c10933ce789",
   "generatedTypesSha256": "d387715177035a51231473bdebd0f38ba3908a38411d3336c37275cceaaf4d1f",
   "generatedSchemaBodySha256": "73a3d52b18614a6c3b587a9a66e9657c73ec4fb1d9e95229908c32e65d4b9c3a",
   "localMigrations": [
@@ -5153,8 +5153,15 @@
       "version": "20261124063400",
       "name": "719_local_video_job_intake",
       "filename": "20261124063400_719_local_video_job_intake.sql",
-      "sha256": "69dfdcc43327eedb4ad415c7df8331df803281dfa52f0734a1e185bb55d452c0",
-      "trimmedMd5": "3032ff291420b4d6890e30fbc72f6ee6"
+      "sha256": "f520abc02b714fe644114704092992ce4df6f8ea965a008e2c77a40aec3677ea",
+      "trimmedMd5": "5dbf9262e8a27951089d9b5f733d67ec"
+    },
+    {
+      "version": "20261124063500",
+      "name": "720_local_video_review_filing",
+      "filename": "20261124063500_720_local_video_review_filing.sql",
+      "sha256": "b89ffc7ba3b956388c39bc6c527ef62a208f56b7f6f149e65751c16050cbf92c",
+      "trimmedMd5": "cfddcd0a3ae5c811d5c3eaa95395abb4"
     }
   ],
   "historySql": "select version,name,\n  coalesce(cardinality(statements),0)::integer as statement_count,\n  md5(array_to_string(statements,chr(10))) as stored_sql_md5,\n  case when cardinality(statements)=1 then md5(rtrim(statements[1],' ' || chr(10) || chr(13) || chr(9))) else null end as single_statement_trimmed_md5\n  from supabase_migrations.schema_migrations order by version",
