@@ -59,7 +59,7 @@ grant execute on function mcp_internal.queue_local_video_render_v1(uuid,uuid,tim
 create function public.request_campaign_local_video_v1(
   p_campaign_id uuid,p_brief_id uuid,p_expected_updated_at timestamptz
 ) returns uuid language plpgsql security definer
-set search_path=pg_catalog,public as $
+set search_path=pg_catalog,public as $$
 declare c public.client_campaigns%rowtype;
 begin
   if auth.role() is distinct from 'authenticated' or not coalesce(public.is_human_admin(),false) then
@@ -77,7 +77,7 @@ begin
     raise exception 'The local video render worker is paused.' using errcode='55000';
   end if;
   return mcp_internal.queue_local_video_render_v1(c.client_id,p_brief_id,p_expected_updated_at,'social');
-end $;
+end $$;
 revoke all on function public.request_campaign_local_video_v1(uuid,uuid,timestamptz)
   from public,anon,authenticated,service_role;
 grant execute on function public.request_campaign_local_video_v1(uuid,uuid,timestamptz) to authenticated;
