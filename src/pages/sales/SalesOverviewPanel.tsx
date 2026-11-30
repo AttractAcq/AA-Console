@@ -1,3 +1,4 @@
+import { Modal } from "../../components/Modal";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Plus } from "lucide-react";
@@ -93,6 +94,8 @@ export function SalesOverviewPanel({ campaignId, campaignName }: { campaignId?: 
   // Which surface the brief is for — the generator writes a different ask for
   // a setter than for a nurture agent.
   const [briefRole, setBriefRole] = useState("inbound_qualifier");
+  const [actionsAgentId, setActionsAgentId] = useState<string | null>(null);
+  const [buildingAgent, setBuildingAgent] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ kind: "approve" | "revoke"; agent: SalesAgent } | null>(
     null,
@@ -268,6 +271,43 @@ export function SalesOverviewPanel({ campaignId, campaignName }: { campaignId?: 
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : visibleAgents.length === 0 ? (
         <EmptyState label={campaignId ? "No sales agent linked to this campaign yet" : "No sales agents built yet"} />
+      ) : campaignId ? (
+        <div className="overflow-x-auto rounded-lg border border-border">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-muted"><tr><th className="p-3">Sales agent</th><th className="p-3">Status</th><th className="p-3">Package</th><th className="p-3">Actions</th></tr></thead>
+            <tbody>{visibleAgents.map((agent) => <tr key={agent.id} className="border-t border-border">
+              <td className="p-3 font-medium">{agent.name}</td>
+              <td className="p-3">{liveStateOf(agent, builds[agent.id]).label}</td>
+              <td className="p-3">{linkedAgentVersions[agent.id] ? `v${linkedAgentVersions[agent.id]}` : "—"}</td>
+              <td className="p-3">
+                <Button aria-haspopup="dialog" onClick={() => setActionsAgentId(agent.id)}>Actions</Button>
+                {actionsAgentId === agent.id && <Modal open title={`Actions for ${agent.name}`} onClose={() => setActionsAgentId(null)}>
+                  <div className="flex flex-wrap gap-2">
+                    {agent.built_at && <Button onClick={() => { setActionsAgentId(null); setOpenId(agent.id); }}>Open agent</Button>}
+                    {agent.built_at && <Button disabled={busy} onClick={() => {
+                      setActionsAgentId(null);
+                      setConfirm({ kind: agent.approved_at ? "revoke" : "approve", agent });
+                    }}>{agent.approved_at ? "Revoke approval" : "Request public-use review"}</Button>}
+                    {!agent.built_at && <Button disabled={buildingAgent || !clientId} onClick={async () => {
+                      if (!clientId) return;
+                      setBuildingAgent(true);
+                      try {
+                        const { error } = await supabase.rpc("enqueue_agent_job", {
+                          p_agent_key: "sales_agent", p_client_id: clientId, p_input_table: "client_sales_agents", p_input_id: agent.id,
+                        });
+                        setActionsAgentId(null);
+                        setNotice(error?.message ?? "Sales agent build queued.");
+                        void refresh();
+                      } finally { setBuildingAgent(false); }
+                    }}>Build</Button>}
+                    <ArchiveAction clientId={clientId} table="client_sales_agents" id={agent.id} archived={false}
+                      noun="sales agent" onDone={() => { setActionsAgentId(null); void refresh(); }} onError={setNotice} />
+                  </div>
+                </Modal>}
+              </td>
+            </tr>)}</tbody>
+          </table>
+        </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {visibleAgents.map((a) => {
