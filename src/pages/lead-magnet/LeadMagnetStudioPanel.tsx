@@ -278,7 +278,7 @@ export function LeadMagnetStudioPanel({ campaignId }: { campaignId?: string } = 
           ];
           if (!campaignId) return <ActionMenu name={magnet.name} busy={busy === magnet.id} items={items} />;
           return <>
-            <Button aria-haspopup="dialog" disabled={busy === magnet.id} onClick={() => setActionsMagnetId(magnet.id)}>Actions</Button>
+            <Button aria-label={`Actions for ${magnet.name}`} aria-haspopup="dialog" disabled={busy === magnet.id} onClick={() => setActionsMagnetId(magnet.id)}>Actions</Button>
             {actionsMagnetId === magnet.id && <Modal open title={`Actions for ${magnet.name}`} onClose={() => setActionsMagnetId(null)}>
               <div className="flex flex-wrap gap-2">
                 {items.map((item) => <Button key={item.label} onClick={() => {
