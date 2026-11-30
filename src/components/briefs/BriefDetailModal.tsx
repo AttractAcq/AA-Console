@@ -173,10 +173,12 @@ export function BriefDetailModal({
   brief,
   open,
   onClose,
+  reviewActions,
 }: {
   brief: Brief | null;
   open: boolean;
   onClose: () => void;
+  reviewActions?: import("react").ReactNode;
 }) {
   const [idea, setIdea] = useState<Idea | null>(null);
   const [generations, setGenerations] = useState<Generation[]>([]);
@@ -260,7 +262,8 @@ export function BriefDetailModal({
               <span className="capitalize">{brief.status.replace(/_/g, " ")}</span>
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+            {reviewActions}
             <button
               type="button"
               onClick={() => printBrief(brief, idea)}
