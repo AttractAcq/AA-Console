@@ -48742,6 +48742,14 @@ export type Database = {
         Args: { p_actor: string; p_campaign_id: string; p_sequence_id: string }
         Returns: string
       }
+      request_campaign_local_video_v1: {
+        Args: {
+          p_brief_id: string
+          p_campaign_id: string
+          p_expected_updated_at: string
+        }
+        Returns: string
+      }
       request_campaign_magnet_build_v12: {
         Args: { p_campaign_id: string }
         Returns: string
