@@ -19,7 +19,9 @@ npm run render -- scenes.json motion output.mp4
 npm run render -- scenes.json social reel.mp4 narration.wav
 ```
 
-The optional audio input is an existing mixed track. FFmpeg trims or pads it to the video length. The output path must be new.
+The optional audio input is an existing mixed track. FFmpeg trims or pads it to the video length. The output path must be new. FFprobe checks the encoded streams before the file
+is placed at that path. The CLI prints a JSON receipt with the file digest,
+byte count, dimensions, frame rate and frame count for downstream filing.
 
 ```json
 {

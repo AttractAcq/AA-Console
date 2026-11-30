@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 import { scenePlanFromApprovedBrief } from "./approved-brief.mjs";
 import { compileTimeline } from "./timeline.mjs";
 import { markup, mountStage } from "./stage.mjs";
+import { inspectRender } from "./receipt.mjs";
 
 const types = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp" };
 const maxAssetBytes = 16 * 1024 * 1024;
@@ -80,8 +81,9 @@ export async function renderVideo({ plan, profile, output, audio }) {
     await page.evaluate(mountStage, { timeline, assets });
     const candidate = join(temporary, basename(destination));
     await encode(page, timeline, candidate, audio ? resolve(audio) : null);
+    const receipt = await inspectRender(candidate, timeline, Boolean(audio));
     await link(candidate, destination);
-    return timeline;
+    return { ...timeline, receipt };
   } finally {
     try {
       await browser?.close();
@@ -95,5 +97,5 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const [plan, profile, output, audio] = process.argv.slice(2);
   if (!plan || !profile || !output) throw new Error("Usage: node render.mjs PLAN.json social|motion OUTPUT.mp4 [MIXED_AUDIO]");
   const result = await renderVideo({ plan, profile, output, audio });
-  console.log(`Rendered ${result.width} × ${result.height} at ${result.fps} fps (${result.totalFrames} frames).`);
+  console.log(JSON.stringify(result.receipt));
 }

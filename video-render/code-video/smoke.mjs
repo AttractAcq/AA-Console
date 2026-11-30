@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { renderVideo } from "./render.mjs";
@@ -24,9 +25,24 @@ try {
       { id: "outro", title: "Ready for the next watch", duration: 0.5 },
     ],
   }));
+  const brief = join(dir, "approved-brief.json");
+  await writeFile(brief, JSON.stringify({
+    approved_brief: {
+      status: "approved", media_type: "video", content_format: "story",
+      script: "SHOT 1: Check the schedule.\nSHOT 2: See your next watch.",
+      frame_plan: [{ duration_sec: 0.5 }, { duration_sec: 0.5 }],
+      call_to_action: "See your next watch.",
+    },
+    stills: { 1: "screen.png" },
+  }));
   for (const [profile, width, height] of [["social", 1080, 1920], ["motion", 1920, 1080]]) {
     const output = join(dir, `${profile}.mp4`);
-    await renderVideo({ plan, profile, output, audio: join(dir, "audio.wav") });
+    const { receipt } = await renderVideo({ plan: profile === "social" ? brief : plan,
+      profile, output, audio: join(dir, "audio.wav") });
+    const bytes = await readFile(output);
+    assert.equal(receipt.sha256, createHash("sha256").update(bytes).digest("hex"));
+    assert.equal(receipt.bytes, bytes.length);
+    assert.equal(receipt.renderer, "local-html-ffmpeg");
     const { streams } = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_streams", "-of", "json", output], { encoding: "utf8" }));
     const video = streams.find((stream) => stream.codec_type === "video");
     const audio = streams.find((stream) => stream.codec_type === "audio");
