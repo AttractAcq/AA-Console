@@ -287,11 +287,38 @@ export function CampaignContentPanel({ clientId, campaignId, contentCount, built
     setLocalVideoBrief(brief);
   };
 
+  const approveVideoBrief = (brief: Brief) => {
+    if (!route || brief.media_type !== "video" || brief.status !== "draft") return;
+    void act(async () => {
+      const { data, error } = await supabase.from("client_briefs")
+        .update({ status: "approved" })
+        .eq("id", brief.id).eq("client_id", clientId)
+        .eq("status", "draft").eq("media_type", "video").eq("updated_at", brief.updated_at)
+        .select("*").maybeSingle();
+      if (error) return { error };
+      if (!data) return { error: { message: "The brief changed or you lack approval access. Reopen it and try again." } };
+      setViewing((current) => current?.id === brief.id ? data : current);
+      return { error: null };
+    }, "Video brief approved.", { id: brief.id, action: "approve" });
+  };
+
   const modals = <>
     {route && localVideoBrief && <Modal open title={`Generate video · ${localVideoBrief.title}`} onClose={() => setLocalVideoBrief(null)}>
       <CodeVideoProjectsPanel key={localVideoBrief.id} campaignBinding={{ briefId: localVideoBrief.id, campaignId, route }} />
     </Modal>}
-    <BriefDetailModal brief={viewing} open={viewing !== null} onClose={() => setViewing(null)} />
+    <BriefDetailModal brief={viewing} open={viewing !== null} onClose={() => setViewing(null)}
+      reviewActions={route && viewing?.media_type === "video" && <>
+        {viewing.status === "draft" && <button type="button" className={buttonClass}
+          disabled={busy !== null} onClick={() => approveVideoBrief(viewing)}>
+          {busy?.id === viewing.id ? "Approving…" : "Approve brief"}
+        </button>}
+        {["approved", "in_production", "complete"].includes(viewing.status) &&
+          <button type="button" className={buttonClass} onClick={() => {
+            setViewing(null);
+            openLocalVideo(viewing);
+          }}>Generate video</button>}
+        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+      </>} />
     {editingIdea && <Modal open title="Edit content idea" onClose={() => { if (!busy) setEditingIdea(null); }}>
       <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void saveIdea(); }}>
         <label className="block text-sm font-medium">Title
