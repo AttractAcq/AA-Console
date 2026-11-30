@@ -4,6 +4,7 @@ import { basename, dirname, extname, join, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
+import { scenePlanFromApprovedBrief } from "./approved-brief.mjs";
 import { compileTimeline } from "./timeline.mjs";
 import { markup, mountStage } from "./stage.mjs";
 
@@ -57,7 +58,11 @@ async function encode(page, timeline, output, audio) {
 }
 
 export async function renderVideo({ plan, profile, output, audio }) {
-  const timeline = compileTimeline(JSON.parse(await readFile(plan, "utf8")), profile);
+  const input = JSON.parse(await readFile(plan, "utf8"));
+  const scenes = input.approved_brief
+    ? scenePlanFromApprovedBrief(input.approved_brief, profile, input.stills)
+    : input;
+  const timeline = compileTimeline(scenes, profile);
   const assets = await loadAssets(timeline, dirname(resolve(plan)));
   const destination = resolve(output);
   if (extname(destination) !== ".mp4") throw new Error("Output must use the .mp4 extension.");
