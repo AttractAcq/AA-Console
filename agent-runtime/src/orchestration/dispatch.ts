@@ -27,7 +27,6 @@ import { runLandingPageJob } from "../agents/landing_page/index.js";
 import { runMetricsIngestJob } from "../agents/metrics_ingest/index.js";
 import { runReportingJob } from "../agents/reporting/index.js";
 import { runCreativeBuildJob } from "../agents/creative_build/index.js";
-import { runVideoBuildJob } from "../agents/video_build/index.js";
 import { runVideoEditJob } from "../agents/video_edit/index.js";
 import { runSourceVideoEditJob } from "../agents/source_video_edit/index.js";
 import { runMotionDesignJob } from "../agents/motion_design/index.js";
@@ -157,8 +156,12 @@ const RUNNERS: Record<string, JobRunner> = {
   // A brief becomes an asset, or a brief reaches a person.
   creative_build: runCreativeBuildJob,
   // Generated reels. Opening stills are an image build on creative_build.
-  // Motion calls Higgsfield only when the four HIGGSFIELD_* env vars are set.
-  video_build: runVideoBuildJob,
+  // Older briefs and queued retries still use this job key.
+  video_build: async () => ({
+    ok: false,
+    retryable: false,
+    failureMessage: "Legacy video production is retired. Start a local video project from the approved brief.",
+  }),
   // The cut. video_build's assembly.ts hands a reel to a person; this is
   // the other half. A model writes the edit decision list, code validates
   // it against the clips and the brief's own claims, ffmpeg renders it.
