@@ -4,6 +4,7 @@ import Markdown from "react-markdown";
 
 import { Button } from "../../components/Button";
 import { DataTable } from "../../components/DataTable";
+import { Modal } from "../../components/Modal";
 import { ActionMenu } from "../../components/ActionMenu";
 import { FormModal } from "../../components/forms/FormModal";
 import { IndexDetail } from "../../components/index-detail/IndexDetail";
@@ -63,6 +64,7 @@ import {
 
 export function LeadMagnetStudioPanel({ campaignId }: { campaignId?: string } = {}) {
   const { clientId } = useParams<{ clientId: string }>();
+  const [actionsMagnetId, setActionsMagnetId] = useState<string | null>(null);
   const [magnets, setMagnets] = useState<LeadMagnet[]>([]);
   const [versions, setVersions] = useState<LeadMagnetVersion[]>([]);
   const [approvals, setApprovals] = useState<LeadMagnetApproval[]>([]);
@@ -254,11 +256,7 @@ export function LeadMagnetStudioPanel({ campaignId }: { campaignId?: string } = 
         ]}
         rowActions={(magnet) => {
           const newest = versionsOf(magnet.id)[0];
-          return (
-            <ActionMenu
-              name={magnet.name}
-              busy={busy === magnet.id}
-              items={[
+          const items = [
                 { label: "New version", onSelect: () => setVersioning(magnet) },
                 ...(newest && !liveApproval(newest.id) && !pendingApproval(newest.id)
                   ? [{
@@ -277,9 +275,19 @@ export function LeadMagnetStudioPanel({ campaignId }: { campaignId?: string } = 
                     if (error) throw error;
                   }, "Magnet archived. Existing deliveries remain owed.");
                 } },
-              ]}
-            />
-          );
+          ];
+          if (!campaignId) return <ActionMenu name={magnet.name} busy={busy === magnet.id} items={items} />;
+          return <>
+            <Button aria-haspopup="dialog" disabled={busy === magnet.id} onClick={() => setActionsMagnetId(magnet.id)}>Actions</Button>
+            {actionsMagnetId === magnet.id && <Modal open title={`Actions for ${magnet.name}`} onClose={() => setActionsMagnetId(null)}>
+              <div className="flex flex-wrap gap-2">
+                {items.map((item) => <Button key={item.label} onClick={() => {
+                  setActionsMagnetId(null);
+                  item.onSelect();
+                }}>{item.label}</Button>)}
+              </div>
+            </Modal>}
+          </>;
         }}
         detail={(magnet) => (
           <MagnetDetail
