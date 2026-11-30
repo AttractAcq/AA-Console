@@ -197,7 +197,7 @@ export async function runCampaignSweepJob(
   const paidCount = c.acquisition_mode === "legacy" ? 0 : c.paid_content_count;
   const localSingleVideo = priorRun
     ? priorRun.input_snapshot?.local_single_video === true
-    : process.env.LOCAL_VIDEO_PILOT_CAMPAIGN_ID === c.id;
+    : !magnetOnly && (pieces?.some((piece) => piece.media_type === "video") ?? false);
   const steps = magnetOnly ? [] : sweepSteps({
     organicCount,
     paidCount,
