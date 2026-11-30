@@ -395,8 +395,9 @@ export function PageBuilderPanel({
               <td className="p-3">
                 <Button aria-haspopup="dialog" onClick={() => setActionsPageId(p.id)}>Actions</Button>
                 {actionsPageId === p.id && <Modal open title={`Actions for ${p.title}`} onClose={() => setActionsPageId(null)}>
-                  <div className="flex flex-wrap items-center gap-2">{p.html && <Button onClick={() => { setActionsPageId(null); setOpenId(p.id); }}>Edit / suggest changes</Button>}
-                  {!p.html && <Button disabled={busyPageId !== null} onClick={async () => {
+                  <div className="flex flex-wrap items-center gap-2">{p.html && <Button onClick={() => { setActionsPageId(null); setOpenId(p.id); }}>Edit page</Button>}
+                  {!p.html && <Button disabled={busyPageId !== null || !clientId} onClick={async () => {
+                    if (!clientId) return;
                     setBusyPageId(p.id);
                     setActionError(null);
                     try {
