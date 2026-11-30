@@ -277,6 +277,7 @@ function CampaignExecutionPanelContent() {
   const [editingPlan, setEditingPlan] = useState<Campaign | null>(null);
   const revisionKeys = useRef(new Map<string, string>());
   const [metaToolsOpenFor, setMetaToolsOpenFor] = useState<string | null>(null);
+  const [productionWorkOpenFor, setProductionWorkOpenFor] = useState<string | null>(null);
   const [rowActions, setRowActions] = useState<string | null>(null);
   const [launchDue, setLaunchDue] = useState<ReadonlyMap<string, LaunchDue>>(new Map());
   const [v2TabSelection, setV2TabSelection] = useState({ campaignId, tab: "plan" });
@@ -991,9 +992,9 @@ function CampaignExecutionPanelContent() {
                 (c.needs_landing_page || c.needs_sales_agent || c.needs_lead_magnet) &&
                 <CampaignConversionWork clientId={clientId} campaignId={c.id}
                   needsPage={c.needs_landing_page} needsAgent={c.needs_sales_agent} needsMagnet={c.needs_lead_magnet} />}
-              {clientId && c.campaign_kind && <details className="mt-4">
+              {clientId && c.campaign_kind && <details className="mt-4" onToggle={(event) => setProductionWorkOpenFor(event.currentTarget.open ? c.id : null)}>
                 <summary className="cursor-pointer text-sm font-medium">Campaign production work</summary>
-                <CampaignSweepWork clientId={clientId} campaignId={c.id} />
+                {productionWorkOpenFor === c.id && <CampaignSweepWork clientId={clientId} campaignId={c.id} />}
               </details>}
               {!launchDue.get(c.id) && <p className="py-4 text-sm text-muted-foreground">No launch verdict yet. Plan the campaign to create a package.</p>}
               {c.campaign_kind && paid && clientId
