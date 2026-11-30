@@ -184,3 +184,15 @@ it("holds Market before dispatch if the approved model reservation does not fit"
   expect(dispatchJob).not.toHaveBeenCalled();
   expect(updates[0]).toMatchObject({ status: "paused", hard_budget_retry_usd: 67.86456 });
 });
+
+it.each(["campaign_sweep", "local_video_render"])("dispatches %s with a zero-dollar budget receipt", async (agent_key) => {
+  const { sb, rpc } = database();
+  dispatchJob.mockResolvedValue({ ok: true, retryable: false });
+  const job = { ...JOB, agent_key, hard_budget_required: true };
+  await runOneJob(sb, config, job, "owner");
+  expect(rpc.mock.calls).toEqual([
+    ["reserve_agent_budget_turn", expect.objectContaining({ p_turn: 0, p_usd: 0 })],
+    ["settle_agent_budget_turn", expect.objectContaining({ p_turn: 0, p_usd: 0 })],
+  ]);
+  expect(dispatchJob).toHaveBeenCalledWith(sb, config, expect.anything(), job);
+});
