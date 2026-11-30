@@ -1,1 +1,107 @@
-aW1wb3J0IHsgc3Bhd24gfSBmcm9tICJub2RlOmNoaWxkX3Byb2Nlc3MiOwppbXBvcnQgeyBsaW5rLCBta2R0ZW1wLCByZWFkRmlsZSwgcmVhbHBhdGgsIHJtLCBzdGF0IH0gZnJvbSAibm9kZTpmcy9wcm9taXNlcyI7CmltcG9ydCB7IGJhc2VuYW1lLCBkaXJuYW1lLCBleHRuYW1lLCBqb2luLCByZXNvbHZlIH0gZnJvbSAibm9kZTpwYXRoIjsKaW1wb3J0IHsgcGlwZWxpbmUgfSBmcm9tICJub2RlOnN0cmVhbS9wcm9taXNlcyI7CmltcG9ydCB7IHBhdGhUb0ZpbGVVUkwgfSBmcm9tICJub2RlOnVybCI7CmltcG9ydCB7IGNocm9taXVtIH0gZnJvbSAicGxheXdyaWdodCI7CmltcG9ydCB7IHNjZW5lUGxhbkZyb21BcHByb3ZlZEJyaWVmIH0gZnJvbSAiLi9hcHByb3ZlZC1icmllZi5tanMiOwppbXBvcnQgeyBjb21waWxlVGltZWxpbmUgfSBmcm9tICIuL3RpbWVsaW5lLm1qcyI7CmltcG9ydCB7IG1hcmt1cCwgbW91bnRTdGFnZSB9IGZyb20gIi4vc3RhZ2UubWpzIjsKaW1wb3J0IHsgaW5zcGVjdFJlbmRlciB9IGZyb20gIi4vcmVjZWlwdC5tanMiOwoKY29uc3QgdHlwZXMgPSB7ICIucG5nIjogImltYWdlL3BuZyIsICIuanBnIjogImltYWdlL2pwZWciLCAiLmpwZWciOiAiaW1hZ2UvanBlZyIsICIud2VicCI6ICJpbWFnZS93ZWJwIiB9Owpjb25zdCBtYXhBc3NldEJ5dGVzID0gMTYgKiAxMDI0ICogMTAyNDsKCmFzeW5jIGZ1bmN0aW9uIGxvYWRBc3NldHModGltZWxpbmUsIGZvbGRlcikgewogIGNvbnN0IGRpcmVjdG9yeSA9IGF3YWl0IHJlYWxwYXRoKGZvbGRlcik7CiAgY29uc3QgYXNzZXRzID0ge307CiAgbGV0IHRvdGFsQnl0ZXMgPSAwOwogIGZvciAoY29uc3QgbmFtZSBvZiBuZXcgU2V0KHRpbWVsaW5lLnNjZW5lcy5tYXAoKHNjZW5lKSA9PiBzY2VuZS5hc3NldCkuZmlsdGVyKEJvb2xlYW4pKSkgewogICAgY29uc3QgZmlsZSA9IGpvaW4oZGlyZWN0b3J5LCBuYW1lKTsKICAgIGlmIChhd2FpdCByZWFscGF0aChmaWxlKSAhPT0gZmlsZSkgdGhyb3cgbmV3IEVycm9yKGBBc3NldCBzeW1saW5rcyBhcmUgdW5zdXBwb3J0ZWQ6ICR7bmFtZX0uYCk7CiAgICBjb25zdCBpbmZvID0gYXdhaXQgc3RhdChmaWxlKTsKICAgIHRvdGFsQnl0ZXMgKz0gaW5mby5zaXplOwogICAgaWYgKCFpbmZvLmlzRmlsZSgpIHx8IGluZm8uc2l6ZSA+IG1heEFzc2V0Qnl0ZXMgfHwgdG90YWxCeXRlcyA+IDY0ICogMTAyNCAqIDEwMjQpIHsKICAgICAgdGhyb3cgbmV3IEVycm9yKGBJbWFnZSBhc3NldCBidWRnZXQgZXhjZWVkZWQgYXQgJHtuYW1lfS5gKTsKICAgIH0KICAgIGNvbnN0IGJ5dGVzID0gYXdhaXQgcmVhZEZpbGUoZmlsZSk7CiAgICBhc3NldHNbbmFtZV0gPSBgZGF0YToke3R5cGVzW2V4dG5hbWUobmFtZSkudG9Mb3dlckNhc2UoKV19O2Jhc2U2NCwke2J5dGVzLnRvU3RyaW5nKCJiYXNlNjQiKX1gOwogIH0KICByZXR1cm4gYXNzZXRzOwp9Cgphc3luYyBmdW5jdGlvbiogY2FwdHVyZShwYWdlLCB0aW1lbGluZSkgewogIGZvciAobGV0IGZyYW1lID0gMDsgZnJhbWUgPCB0aW1lbGluZS50b3RhbEZyYW1lczsgZnJhbWUrKykgewogICAgYXdhaXQgcGFnZS5ldmFsdWF0ZSgoaW5kZXgpID0+IGdsb2JhbFRoaXMuc2Vla1ZpZGVvRnJhbWUoaW5kZXgpLCBmcmFtZSk7CiAgICB5aWVsZCBhd2FpdCBwYWdlLnNjcmVlbnNob3QoeyB0eXBlOiAianBlZyIsIHF1YWxpdHk6IDk0IH0pOwogIH0KfQoKYXN5bmMgZnVuY3Rpb24gZW5jb2RlKHBhZ2UsIHRpbWVsaW5lLCBvdXRwdXQsIGF1ZGlvLCBzaWduYWwpIHsKICBjb25zdCBhcmdzID0gWyItaGlkZV9iYW5uZXIiLCAiLWxvZ2xldmVsIiwgImVycm9yIiwgIi1mIiwgImltYWdlMnBpcGUiLCAiLWZyYW1lcmF0ZSIsCiAgICBTdHJpbmcodGltZWxpbmUuZnBzKSwgIi1jOnYiLCAibWpwZWciLCAiLWkiLCAicGlwZTowIl07CiAgaWYgKGF1ZGlvKSBhcmdzLnB1c2goIi1wcm90b2NvbF93aGl0ZWxpc3QiLCAiZmlsZSxwaXBlIiwgIi1pIiwgYXVkaW8sICItbWFwIiwgIjA6djowIiwgIi1tYXAiLCAiMTphOjAiLCAiLWFmIiwgImFwYWQiLAogICAgIi1jOmEiLCAiYWFjIiwgIi1iOmEiLCAiMTkyayIsICItYXIiLCAiNDgwMDAiLCAiLXNob3J0ZXN0Iik7CiAgYXJncy5wdXNoKCItYzp2IiwgImxpYngyNjQiLCAiLXByZXNldCIsICJmYXN0IiwgIi1jcmYiLCAiMTgiLCAiLXBpeF9mbXQiLCAieXV2NDIwcCIsCiAgICAiLW1vdmZsYWdzIiwgIitmYXN0c3RhcnQiLCBvdXRwdXQpOwogIGNvbnN0IGZmbXBlZyA9IHNwYXduKHByb2Nlc3MuZW52LkZGTVBFR19QQVRIID8/ICJmZm1wZWciLCBhcmdzLCB7IHN0ZGlvOiBbInBpcGUiLCAiaWdub3JlIiwgImluaGVyaXQiXSwgc2lnbmFsIH0pOwogIGNvbnN0IGRvbmUgPSBuZXcgUHJvbWlzZSgoYWNjZXB0LCByZWplY3QpID0+IHsKICAgIGZmbXBlZy5vbmNlKCJlcnJvciIsIHJlamVjdCk7CiAgICBmZm1wZWcub25jZSgiY2xvc2UiLCAoY29kZSkgPT4gY29kZSA9PT0gMCA/IGFjY2VwdCgpIDogcmVqZWN0KG5ldyBFcnJvcihgRkZtcGVnIGV4aXRlZCB3aXRoIGNvZGUgJHtjb2RlfS5gKSkpOwogIH0pOwogIHRyeSB7CiAgICBhd2FpdCBQcm9taXNlLmFsbChbcGlwZWxpbmUoY2FwdHVyZShwYWdlLCB0aW1lbGluZSksIGZmbXBlZy5zdGRpbiksIGRvbmVdKTsKICB9IGNhdGNoIChlcnJvcikgewogICAgZmZtcGVnLmtpbGwoKTsKICAgIGF3YWl0IGRvbmUuY2F0Y2goKCkgPT4ge30pOwogICAgdGhyb3cgZXJyb3I7CiAgfQp9CgpleHBvcnQgYXN5bmMgZnVuY3Rpb24gcmVuZGVyVmlkZW8oeyBwbGFuLCBwcm9maWxlLCBvdXRwdXQsIGF1ZGlvLCBzaWduYWwgfSkgewogIHNpZ25hbD8udGhyb3dJZkFib3J0ZWQoKTsKICBjb25zdCBpbnB1dCA9IEpTT04ucGFyc2UoYXdhaXQgcmVhZEZpbGUocGxhbiwgInV0ZjgiKSk7CiAgY29uc3Qgc2NlbmVzID0gaW5wdXQuYXBwcm92ZWRfYnJpZWYKICAgID8gc2NlbmVQbGFuRnJvbUFwcHJvdmVkQnJpZWYoaW5wdXQuYXBwcm92ZWRfYnJpZWYsIHByb2ZpbGUsIGlucHV0LnN0aWxscykKICAgIDogaW5wdXQ7CiAgY29uc3QgdGltZWxpbmUgPSBjb21waWxlVGltZWxpbmUoc2NlbmVzLCBwcm9maWxlKTsKICBjb25zdCBhc3NldHMgPSBhd2FpdCBsb2FkQXNzZXRzKHRpbWVsaW5lLCBkaXJuYW1lKHJlc29sdmUocGxhbikpKTsKICBjb25zdCBkZXN0aW5hdGlvbiA9IHJlc29sdmUob3V0cHV0KTsKICBpZiAoZXh0bmFtZShkZXN0aW5hdGlvbikgIT09ICIubXA0IikgdGhyb3cgbmV3IEVycm9yKCJPdXRwdXQgbXVzdCB1c2UgdGhlIC5tcDQgZXh0ZW5zaW9uLiIpOwogIGNvbnN0IHRlbXBvcmFyeSA9IGF3YWl0IG1rZHRlbXAoam9pbihkaXJuYW1lKGRlc3RpbmF0aW9uKSwgIi5jb2RlLXZpZGVvLSIpKTsKICBsZXQgYnJvd3NlcjsKICBjb25zdCBzdG9wQnJvd3NlciA9ICgpID0+IHsgdm9pZCBicm93c2VyPy5jbG9zZSgpLmNhdGNoKCgpID0+IHt9KTsgfTsKICB0cnkgewogICAgYnJvd3NlciA9IGF3YWl0IGNocm9taXVtLmxhdW5jaChwcm9jZXNzLmVudi5DSFJPTUVfUEFUSCA/IHsgZXhlY3V0YWJsZVBhdGg6IHByb2Nlc3MuZW52LkNIUk9NRV9QQVRIIH0gOiB7fSk7CiAgICBzaWduYWw/LmFkZEV2ZW50TGlzdGVuZXIoImFib3J0Iiwgc3RvcEJyb3dzZXIsIHsgb25jZTogdHJ1ZSB9KTsKICAgIHNpZ25hbD8udGhyb3dJZkFib3J0ZWQoKTsKICAgIGNvbnN0IHBhZ2UgPSBhd2FpdCBicm93c2VyLm5ld1BhZ2UoewogICAgICB2aWV3cG9ydDogeyB3aWR0aDogdGltZWxpbmUud2lkdGgsIGhlaWdodDogdGltZWxpbmUuaGVpZ2h0IH0sCiAgICAgIGRldmljZVNjYWxlRmFjdG9yOiAxLAogICAgICBzZXJ2aWNlV29ya2VyczogImJsb2NrIiwKICAgIH0pOwogICAgYXdhaXQgcGFnZS5yb3V0ZSgiKiovKiIsIChyb3V0ZSkgPT4gcm91dGUuYWJvcnQoKSk7CiAgICBhd2FpdCBwYWdlLnNldENvbnRlbnQobWFya3VwKTsKICAgIGF3YWl0IHBhZ2UuZXZhbHVhdGUobW91bnRTdGFnZSwgeyB0aW1lbGluZSwgYXNzZXRzIH0pOwogICAgY29uc3QgY2FuZGlkYXRlID0gam9pbih0ZW1wb3JhcnksIGJhc2VuYW1lKGRlc3RpbmF0aW9uKSk7CiAgICBhd2FpdCBlbmNvZGUocGFnZSwgdGltZWxpbmUsIGNhbmRpZGF0ZSwgYXVkaW8gPyByZXNvbHZlKGF1ZGlvKSA6IG51bGwsIHNpZ25hbCk7CiAgICBjb25zdCByZWNlaXB0ID0gYXdhaXQgaW5zcGVjdFJlbmRlcihjYW5kaWRhdGUsIHRpbWVsaW5lLCBCb29sZWFuKGF1ZGlvKSk7CiAgICBzaWduYWw/LnRocm93SWZBYm9ydGVkKCk7CiAgICBhd2FpdCBsaW5rKGNhbmRpZGF0ZSwgZGVzdGluYXRpb24pOwogICAgcmV0dXJuIHsgLi4udGltZWxpbmUsIHJlY2VpcHQgfTsKICB9IGZpbmFsbHkgewogICAgc2lnbmFsPy5yZW1vdmVFdmVudExpc3RlbmVyKCJhYm9ydCIsIHN0b3BCcm93c2VyKTsKICAgIHRyeSB7CiAgICAgIGF3YWl0IGJyb3dzZXI/LmNsb3NlKCk7CiAgICB9IGZpbmFsbHkgewogICAgICBhd2FpdCBybSh0ZW1wb3JhcnksIHsgcmVjdXJzaXZlOiB0cnVlLCBmb3JjZTogdHJ1ZSB9KTsKICAgIH0KICB9Cn0KCmlmIChwcm9jZXNzLmFyZ3ZbMV0gJiYgcGF0aFRvRmlsZVVSTChwcm9jZXNzLmFyZ3ZbMV0pLmhyZWYgPT09IGltcG9ydC5tZXRhLnVybCkgewogIGNvbnN0IFtwbGFuLCBwcm9maWxlLCBvdXRwdXQsIGF1ZGlvXSA9IHByb2Nlc3MuYXJndi5zbGljZSgyKTsKICBpZiAoIXBsYW4gfHwgIXByb2ZpbGUgfHwgIW91dHB1dCkgdGhyb3cgbmV3IEVycm9yKCJVc2FnZTogbm9kZSByZW5kZXIubWpzIFBMQU4uanNvbiBzb2NpYWx8bW90aW9uIE9VVFBVVC5tcDQgW01JWEVEX0FVRElPXSIpOwogIGNvbnN0IHJlc3VsdCA9IGF3YWl0IHJlbmRlclZpZGVvKHsgcGxhbiwgcHJvZmlsZSwgb3V0cHV0LCBhdWRpbyB9KTsKICBjb25zb2xlLmxvZyhKU09OLnN0cmluZ2lmeShyZXN1bHQucmVjZWlwdCkpOwp9Cg==
+import { spawn } from "node:child_process";
+import { link, mkdtemp, readFile, realpath, rm, stat } from "node:fs/promises";
+import { basename, dirname, extname, join, resolve } from "node:path";
+import { pipeline } from "node:stream/promises";
+import { pathToFileURL } from "node:url";
+import { chromium } from "playwright";
+import { scenePlanFromApprovedBrief } from "./approved-brief.mjs";
+import { compileTimeline } from "./timeline.mjs";
+import { markup, mountStage } from "./stage.mjs";
+import { inspectRender } from "./receipt.mjs";
+
+const types = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp" };
+const maxAssetBytes = 16 * 1024 * 1024;
+
+async function loadAssets(timeline, folder) {
+  const directory = await realpath(folder);
+  const assets = {};
+  let totalBytes = 0;
+  for (const name of new Set(timeline.scenes.map((scene) => scene.asset).filter(Boolean))) {
+    const file = join(directory, name);
+    if (await realpath(file) !== file) throw new Error(`Asset symlinks are unsupported: ${name}.`);
+    const info = await stat(file);
+    totalBytes += info.size;
+    if (!info.isFile() || info.size > maxAssetBytes || totalBytes > 64 * 1024 * 1024) {
+      throw new Error(`Image asset budget exceeded at ${name}.`);
+    }
+    const bytes = await readFile(file);
+    assets[name] = `data:${types[extname(name).toLowerCase()]};base64,${bytes.toString("base64")}`;
+  }
+  return assets;
+}
+
+async function* capture(page, timeline) {
+  for (let frame = 0; frame < timeline.totalFrames; frame++) {
+    await page.evaluate((index) => globalThis.seekVideoFrame(index), frame);
+    yield await page.screenshot({ type: "jpeg", quality: 94 });
+  }
+}
+
+async function encode(page, timeline, output, audio, signal) {
+  const args = ["-hide_banner", "-loglevel", "error", "-f", "image2pipe", "-framerate",
+    String(timeline.fps), "-c:v", "mjpeg", "-i", "pipe:0"];
+  if (audio) args.push("-protocol_whitelist", "file,pipe", "-i", audio, "-map", "0:v:0", "-map", "1:a:0", "-af", "apad",
+    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest");
+  args.push("-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p",
+    "-movflags", "+faststart", output);
+  const ffmpeg = spawn(process.env.FFMPEG_PATH ?? "ffmpeg", args, { stdio: ["pipe", "ignore", "inherit"], signal });
+  const done = new Promise((accept, reject) => {
+    ffmpeg.once("error", reject);
+    ffmpeg.once("close", (code) => code === 0 ? accept() : reject(new Error(`FFmpeg exited with code ${code}.`)));
+  });
+  try {
+    await Promise.all([pipeline(capture(page, timeline), ffmpeg.stdin), done]);
+  } catch (error) {
+    ffmpeg.kill();
+    await done.catch(() => {});
+    throw error;
+  }
+}
+
+export async function renderVideo({ plan, profile, output, audio, signal }) {
+  signal?.throwIfAborted();
+  const input = JSON.parse(await readFile(plan, "utf8"));
+  const scenes = input.approved_brief
+    ? scenePlanFromApprovedBrief(input.approved_brief, profile, input.stills)
+    : input;
+  const timeline = compileTimeline(scenes, profile);
+  const assets = await loadAssets(timeline, dirname(resolve(plan)));
+  const destination = resolve(output);
+  if (extname(destination) !== ".mp4") throw new Error("Output must use the .mp4 extension.");
+  const temporary = await mkdtemp(join(dirname(destination), ".code-video-"));
+  let browser;
+  const stopBrowser = () => { void browser?.close().catch(() => {}); };
+  try {
+    browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+    signal?.addEventListener("abort", stopBrowser, { once: true });
+    signal?.throwIfAborted();
+    const page = await browser.newPage({
+      viewport: { width: timeline.width, height: timeline.height },
+      deviceScaleFactor: 1,
+      serviceWorkers: "block",
+    });
+    await page.route("**/*", (route) => route.abort());
+    await page.setContent(markup);
+    await page.evaluate(mountStage, { timeline, assets });
+    const candidate = join(temporary, basename(destination));
+    await encode(page, timeline, candidate, audio ? resolve(audio) : null, signal);
+    const receipt = await inspectRender(candidate, timeline, Boolean(audio));
+    signal?.throwIfAborted();
+    await link(candidate, destination);
+    return { ...timeline, receipt };
+  } finally {
+    signal?.removeEventListener("abort", stopBrowser);
+    try {
+      await browser?.close();
+    } finally {
+      await rm(temporary, { recursive: true, force: true });
+    }
+  }
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const [plan, profile, output, audio] = process.argv.slice(2);
+  if (!plan || !profile || !output) throw new Error("Usage: node render.mjs PLAN.json social|motion OUTPUT.mp4 [MIXED_AUDIO]");
+  const result = await renderVideo({ plan, profile, output, audio });
+  console.log(JSON.stringify(result.receipt));
+}

@@ -207,3 +207,20 @@ describe("the chain a plan implies", () => {
     }
   });
 });
+
+it("routes an opted-in Single video directly from the filed brief to its final asset", () => {
+  const request = {
+    organicCount: 0, paidCount: 1, platform: "instagram", campaignId: "pilot",
+    pieces: [{ route: "paid", platform: "instagram", media_type: "video", content_format: "single" }],
+    plannedIdeaIds: ["idea"] as string[], filedBriefs: new Map([["idea", "brief"]]),
+  } as const;
+  expect(sweepSteps({ ...request, localSingleVideo: true })).toEqual([{
+    stepKey: "piece1_edit", agentKey: "local_video_render", dependencies: [],
+    inputTable: "client_briefs", inputFromStepKey: null, inputId: "brief",
+    usesClientAsInput: false, inputParams: {},
+  }]);
+  expect(sweepSteps(request).map((step) => step.agentKey))
+    .toEqual(["creative_build", "video_build", "video_edit"]);
+  expect(() => sweepSteps({ ...request, filedBriefs: new Map(), localSingleVideo: true }))
+    .toThrow("needs an exact filed brief");
+});

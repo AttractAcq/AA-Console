@@ -105,7 +105,7 @@ export async function runCampaignSweepJob(
   // workflow deadline is an immutable part of the idempotency contract, so
   // reuse the first attempt's deadline rather than computing a new one.
   const { data: priorRun, error: priorRunError } = await sb.from("workflow_runs")
-    .select("deadline_at, sealed_at").eq("client_id", c.client_id)
+    .select("deadline_at, sealed_at, input_snapshot").eq("client_id", c.client_id)
     .eq("kind", "campaign_sweep").eq("idempotency_key", job.id)
     .maybeSingle();
   if (priorRunError) throw new Error(`Could not inspect the prior sweep: ${priorRunError.message}`);
@@ -195,6 +195,9 @@ export async function runCampaignSweepJob(
   // 308's columns are nought for legacy by design.
   const organicCount = c.acquisition_mode === "legacy" ? c.content_count : c.organic_content_count;
   const paidCount = c.acquisition_mode === "legacy" ? 0 : c.paid_content_count;
+  const localSingleVideo = priorRun
+    ? priorRun.input_snapshot?.local_single_video === true
+    : process.env.LOCAL_VIDEO_PILOT_CAMPAIGN_ID === c.id;
   const steps = magnetOnly ? [] : sweepSteps({
     organicCount,
     paidCount,
@@ -203,6 +206,7 @@ export async function runCampaignSweepJob(
     pieces,
     plannedIdeaIds,
     filedBriefs,
+    localSingleVideo,
   });
   if (!magnetOnly && steps.length === 0) {
     return {
@@ -235,6 +239,7 @@ export async function runCampaignSweepJob(
       content_spec_hash: c.content_spec_hash,
       planned_idea_ids: plannedIdeaIds ?? null,
       ...(filedBriefs.size ? { filed_briefs: Object.fromEntries(filedBriefs) } : {}),
+      ...(localSingleVideo ? { local_single_video: true } : {}),
       plan_fingerprint: c.plan_approved_fingerprint,
       needs_landing_page: c.needs_landing_page,
       needs_sales_agent: c.needs_sales_agent,

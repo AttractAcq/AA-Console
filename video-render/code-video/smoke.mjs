@@ -1,1 +1,106 @@
-aW1wb3J0IGFzc2VydCBmcm9tICJub2RlOmFzc2VydC9zdHJpY3QiOwppbXBvcnQgeyBjcmVhdGVIYXNoIH0gZnJvbSAibm9kZTpjcnlwdG8iOwppbXBvcnQgeyBleGVjRmlsZVN5bmMgfSBmcm9tICJub2RlOmNoaWxkX3Byb2Nlc3MiOwppbXBvcnQgeyBta2R0ZW1wLCByZWFkRmlsZSwgcm0sIHdyaXRlRmlsZSB9IGZyb20gIm5vZGU6ZnMvcHJvbWlzZXMiOwppbXBvcnQgeyB0bXBkaXIgfSBmcm9tICJub2RlOm9zIjsKaW1wb3J0IHsgam9pbiB9IGZyb20gIm5vZGU6cGF0aCI7CmltcG9ydCB7IHJ1bkFwcHJvdmVkQnJpZWZKb2IgfSBmcm9tICIuL2FwcHJvdmVkLWpvYi5tanMiOwppbXBvcnQgeyByZW5kZXJWaWRlbyB9IGZyb20gIi4vcmVuZGVyLm1qcyI7Cgpjb25zdCBkaXIgPSBhd2FpdCBta2R0ZW1wKGpvaW4odG1wZGlyKCksICJjb2RlLXZpZGVvLXNtb2tlLSIpKTsKdHJ5IHsKICBleGVjRmlsZVN5bmMoImZmbXBlZyIsIFsiLWxvZ2xldmVsIiwgImVycm9yIiwgIi1mIiwgImxhdmZpIiwgIi1pIiwgImNvbG9yPWM9bmF2eTpzPTY0MHgzNjAiLAogICAgIi1mcmFtZXM6diIsICIxIiwgIi10aHJlYWRzIiwgIjEiLCBqb2luKGRpciwgInNjcmVlbi5wbmciKV0pOwogIGV4ZWNGaWxlU3luYygiZmZtcGVnIiwgWyItbG9nbGV2ZWwiLCAiZXJyb3IiLCAiLWYiLCAibGF2ZmkiLCAiLWkiLCAic2luZT1mcmVxdWVuY3k9NDQwOmR1cmF0aW9uPTAuMiIsCiAgICBqb2luKGRpciwgImF1ZGlvLndhdiIpXSk7CiAgY29uc3QgcGxhbiA9IGpvaW4oZGlyLCAic2NlbmVzLmpzb24iKTsKICBhd2FpdCB3cml0ZUZpbGUocGxhbiwgSlNPTi5zdHJpbmdpZnkoewogICAgdmVyc2lvbjogMSwKICAgIHNjZW5lczogWwogICAgICB7CiAgICAgICAgaWQ6ICJzY3JlZW4iLCB0aXRsZTogIkNoZWNrIHlvdXIgc2NoZWR1bGUiLCBkdXJhdGlvbjogMC41LCBhc3NldDogInNjcmVlbi5wbmciLAogICAgICAgIGNhcHRpb25zOiBbeyB0ZXh0OiAiWW91ciBuZXh0IHdhdGNoIiwgZnJvbTogMCwgdG86IDAuNSB9XSwKICAgICAgICBjYW1lcmE6IFt7IGF0OiAwLCB4OiAwLjUsIHk6IDAuNSwgc2NhbGU6IDEgfSwgeyBhdDogMC40LCB4OiAwLjMsIHk6IDAuNCwgc2NhbGU6IDEuNSB9XSwKICAgICAgICBoaWdobGlnaHRzOiBbeyB4OiAwLjI1LCB5OiAwLjMsIHdpZHRoOiAwLjMsIGhlaWdodDogMC4xNSwgZnJvbTogMC4xLCB0bzogMC40NSB9XSwKICAgICAgfSwKICAgICAgeyBpZDogIm91dHJvIiwgdGl0bGU6ICJSZWFkeSBmb3IgdGhlIG5leHQgd2F0Y2giLCBkdXJhdGlvbjogMC41IH0sCiAgICBdLAogIH0pKTsKICBjb25zdCBicmllZiA9IGpvaW4oZGlyLCAiYXBwcm92ZWQtYnJpZWYuanNvbiIpOwogIGF3YWl0IHdyaXRlRmlsZShicmllZiwgSlNPTi5zdHJpbmdpZnkoewogICAgYXBwcm92ZWRfYnJpZWY6IHsKICAgICAgc3RhdHVzOiAiYXBwcm92ZWQiLCBtZWRpYV90eXBlOiAidmlkZW8iLCBjb250ZW50X2Zvcm1hdDogInN0b3J5IiwKICAgICAgc2NyaXB0OiAiU0hPVCAxOiBDaGVjayB0aGUgc2NoZWR1bGUuXG5TSE9UIDI6IFNlZSB5b3VyIG5leHQgd2F0Y2guIiwKICAgICAgZnJhbWVfcGxhbjogW3sgZHVyYXRpb25fc2VjOiAwLjUgfSwgeyBkdXJhdGlvbl9zZWM6IDAuNSB9XSwKICAgICAgY2FsbF90b19hY3Rpb246ICJTZWUgeW91ciBuZXh0IHdhdGNoLiIsCiAgICB9LAogICAgc3RpbGxzOiB7IDE6ICJzY3JlZW4ucG5nIiB9LAogIH0pKTsKICBmb3IgKGNvbnN0IFtwcm9maWxlLCB3aWR0aCwgaGVpZ2h0XSBvZiBbWyJzb2NpYWwiLCAxMDgwLCAxOTIwXSwgWyJtb3Rpb24iLCAxOTIwLCAxMDgwXV0pIHsKICAgIGNvbnN0IG91dHB1dCA9IGpvaW4oZGlyLCBgJHtwcm9maWxlfS5tcDRgKTsKICAgIGNvbnN0IHsgcmVjZWlwdCB9ID0gYXdhaXQgcmVuZGVyVmlkZW8oeyBwbGFuOiBwcm9maWxlID09PSAic29jaWFsIiA/IGJyaWVmIDogcGxhbiwKICAgICAgcHJvZmlsZSwgb3V0cHV0LCBhdWRpbzogam9pbihkaXIsICJhdWRpby53YXYiKSB9KTsKICAgIGNvbnN0IGJ5dGVzID0gYXdhaXQgcmVhZEZpbGUob3V0cHV0KTsKICAgIGFzc2VydC5lcXVhbChyZWNlaXB0LnNoYTI1NiwgY3JlYXRlSGFzaCgic2hhMjU2IikudXBkYXRlKGJ5dGVzKS5kaWdlc3QoImhleCIpKTsKICAgIGFzc2VydC5lcXVhbChyZWNlaXB0LmJ5dGVzLCBieXRlcy5sZW5ndGgpOwogICAgYXNzZXJ0LmVxdWFsKHJlY2VpcHQucmVuZGVyZXIsICJsb2NhbC1odG1sLWZmbXBlZyIpOwogICAgY29uc3QgeyBzdHJlYW1zIH0gPSBKU09OLnBhcnNlKGV4ZWNGaWxlU3luYygiZmZwcm9iZSIsIFsiLXYiLCAiZXJyb3IiLCAiLXNob3dfc3RyZWFtcyIsICItb2YiLCAianNvbiIsIG91dHB1dF0sIHsgZW5jb2Rpbmc6ICJ1dGY4IiB9KSk7CiAgICBjb25zdCB2aWRlbyA9IHN0cmVhbXMuZmluZCgoc3RyZWFtKSA9PiBzdHJlYW0uY29kZWNfdHlwZSA9PT0gInZpZGVvIik7CiAgICBjb25zdCBhdWRpbyA9IHN0cmVhbXMuZmluZCgoc3RyZWFtKSA9PiBzdHJlYW0uY29kZWNfdHlwZSA9PT0gImF1ZGlvIik7CiAgICBhc3NlcnQuZGVlcEVxdWFsKFt2aWRlby5jb2RlY19uYW1lLCB2aWRlby53aWR0aCwgdmlkZW8uaGVpZ2h0LCB2aWRlby5hdmdfZnJhbWVfcmF0ZSwKICAgICAgTnVtYmVyKHZpZGVvLm5iX2ZyYW1lcyksIE51bWJlcih2aWRlby5kdXJhdGlvbildLCBbImgyNjQiLCB3aWR0aCwgaGVpZ2h0LCAiMzAvMSIsIDMwLCAxXSk7CiAgICBhc3NlcnQuZXF1YWwoYXVkaW8uY29kZWNfbmFtZSwgImFhYyIpOwogICAgYXNzZXJ0Lm9rKE51bWJlcihhdWRpby5kdXJhdGlvbikgPj0gMC45Nik7CiAgICBjb25zb2xlLmxvZyhgJHtwcm9maWxlfTogJHt3aWR0aH0gw5cgJHtoZWlnaHR9LCBILjI2NCArIEFBQywgMzAgZnJhbWVzLmApOwogIH0KICBjb25zdCBqb2IgPSB7CiAgICBjbGllbnRJZDogImFhYWFhYWFhLWFhYWEtNGFhYS04YWFhLWFhYWFhYWFhYWFhYSIsCiAgICBicmllZklkOiAiYmJiYmJiYmItYmJiYi00YmJiLThiYmItYmJiYmJiYmJiYmJiIiwKICAgIGFwcHJvdmFsRGlnZXN0OiAiYSIucmVwZWF0KDY0KSwKICAgIHByb2ZpbGU6ICJzb2NpYWwiLAogIH07CiAgY29uc3Qgc291cmNlID0gSlNPTi5wYXJzZShhd2FpdCByZWFkRmlsZShicmllZiwgInV0ZjgiKSkuYXBwcm92ZWRfYnJpZWY7CiAgY29uc3QgYXBwcm92ZWRTaW5nbGUgPSB7CiAgICAuLi5zb3VyY2UsIGlkOiBqb2IuYnJpZWZJZCwgY2xpZW50X2lkOiBqb2IuY2xpZW50SWQsCiAgICBhcHByb3ZhbF9kaWdlc3Q6IGpvYi5hcHByb3ZhbERpZ2VzdCwgY29udGVudF9mb3JtYXQ6ICJzaW5nbGUiLAogIH07CiAgY29uc3Qgb2JqZWN0cyA9IG5ldyBNYXAoKTsKICBsZXQgcmVuZGVycyA9IDA7CiAgbGV0IHVwbG9hZHMgPSAwOwogIGNvbnN0IHBvcnRzID0gewogICAgam9iLAogICAgYnVja2V0OiB7CiAgICAgIGFzeW5jIGRvd25sb2FkKGtleSkgewogICAgICAgIGNvbnN0IGJ5dGVzID0gb2JqZWN0cy5nZXQoa2V5KTsKICAgICAgICByZXR1cm4gYnl0ZXMgPyB7IGRhdGE6IG5ldyBCbG9iKFtieXRlc10pIH0gOiB7IGVycm9yOiB7IHN0YXR1c0NvZGU6ICI0MDQiIH0gfTsKICAgICAgfSwKICAgICAgYXN5bmMgdXBsb2FkKGtleSwgYnl0ZXMsIG9wdGlvbnMpIHsKICAgICAgICBhc3NlcnQuZXF1YWwob3B0aW9ucy51cHNlcnQsIGZhbHNlKTsKICAgICAgICBhc3NlcnQuZXF1YWwob3B0aW9ucy5jb250ZW50VHlwZSwgInZpZGVvL21wNCIpOwogICAgICAgIGFzc2VydC5lcXVhbChvYmplY3RzLmhhcyhrZXkpLCBmYWxzZSk7CiAgICAgICAgdXBsb2FkcysrOwogICAgICAgIG9iamVjdHMuc2V0KGtleSwgQnVmZmVyLmZyb20oYnl0ZXMpKTsKICAgICAgICByZXR1cm4ge307CiAgICAgIH0sCiAgICB9LAogICAgYXN5bmMgbG9hZEFwcHJvdmVkQnJpZWYoKSB7IHJldHVybiBhcHByb3ZlZFNpbmdsZTsgfSwKICAgIGFzeW5jIHJlbmRlcihhcmdzKSB7CiAgICAgIHJlbmRlcnMrKzsKICAgICAgcmV0dXJuIHJlbmRlclZpZGVvKGFyZ3MpOwogICAgfSwKICAgIGFzeW5jIGZpbGVGb3JSZXZpZXcoeyBrZXksIHJlY2VpcHQgfSkgewogICAgICBhc3NlcnQuZXF1YWwoa2V5LCBgJHtqb2IuY2xpZW50SWR9L3ZpZGVvL2FwcHJvdmVkLWJyaWVmcy8ke2pvYi5icmllZklkfS8ke2pvYi5hcHByb3ZhbERpZ2VzdH0vc29jaWFsLm1wNGApOwogICAgICBjb25zdCBieXRlcyA9IG9iamVjdHMuZ2V0KGtleSk7CiAgICAgIGFzc2VydC5lcXVhbChyZWNlaXB0LnNoYTI1NiwgY3JlYXRlSGFzaCgic2hhMjU2IikudXBkYXRlKGJ5dGVzKS5kaWdlc3QoImhleCIpKTsKICAgICAgYXNzZXJ0LmVxdWFsKHJlY2VpcHQuYnl0ZXMsIGJ5dGVzLmxlbmd0aCk7CiAgICAgIHJldHVybiB7IGtleSwgcmVjZWlwdCB9OwogICAgfSwKICB9OwogIGNvbnN0IGZpcnN0ID0gYXdhaXQgcnVuQXBwcm92ZWRCcmllZkpvYihwb3J0cyk7CiAgYXNzZXJ0LmRlZXBFcXVhbChhd2FpdCBydW5BcHByb3ZlZEJyaWVmSm9iKHBvcnRzKSwgZmlyc3QpOwogIGFzc2VydC5lcXVhbChyZW5kZXJzLCAxKTsKICBhc3NlcnQuZXF1YWwodXBsb2FkcywgMSk7CiAgY29uc29sZS5sb2coIkFwcHJvdmVkIFNpbmdsZSB2aWRlbzogcmVuZGVyZWQgb25jZSwgdmVyaWZpZWQgc3RvcmVkIGJ5dGVzLCBhbmQgcmV1c2VkIHRoZSBNUDQgb24gcmV0cnkuIik7Cn0gZmluYWxseSB7CiAgYXdhaXQgcm0oZGlyLCB7IHJlY3Vyc2l2ZTogdHJ1ZSwgZm9yY2U6IHRydWUgfSk7Cn0K
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { runApprovedBriefJob } from "./approved-job.mjs";
+import { renderVideo } from "./render.mjs";
+
+const dir = await mkdtemp(join(tmpdir(), "code-video-smoke-"));
+try {
+  execFileSync("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i", "color=c=navy:s=640x360",
+    "-frames:v", "1", "-threads", "1", join(dir, "screen.png")]);
+  execFileSync("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=0.2",
+    join(dir, "audio.wav")]);
+  const plan = join(dir, "scenes.json");
+  await writeFile(plan, JSON.stringify({
+    version: 1,
+    scenes: [
+      {
+        id: "screen", title: "Check your schedule", duration: 0.5, asset: "screen.png",
+        captions: [{ text: "Your next watch", from: 0, to: 0.5 }],
+        camera: [{ at: 0, x: 0.5, y: 0.5, scale: 1 }, { at: 0.4, x: 0.3, y: 0.4, scale: 1.5 }],
+        highlights: [{ x: 0.25, y: 0.3, width: 0.3, height: 0.15, from: 0.1, to: 0.45 }],
+      },
+      { id: "outro", title: "Ready for the next watch", duration: 0.5 },
+    ],
+  }));
+  const brief = join(dir, "approved-brief.json");
+  await writeFile(brief, JSON.stringify({
+    approved_brief: {
+      status: "approved", media_type: "video", content_format: "story",
+      script: "SHOT 1: Check the schedule.\nSHOT 2: See your next watch.",
+      frame_plan: [{ duration_sec: 0.5 }, { duration_sec: 0.5 }],
+      call_to_action: "See your next watch.",
+    },
+    stills: { 1: "screen.png" },
+  }));
+  for (const [profile, width, height] of [["social", 1080, 1920], ["motion", 1920, 1080]]) {
+    const output = join(dir, `${profile}.mp4`);
+    const { receipt } = await renderVideo({ plan: profile === "social" ? brief : plan,
+      profile, output, audio: join(dir, "audio.wav") });
+    const bytes = await readFile(output);
+    assert.equal(receipt.sha256, createHash("sha256").update(bytes).digest("hex"));
+    assert.equal(receipt.bytes, bytes.length);
+    assert.equal(receipt.renderer, "local-html-ffmpeg");
+    const { streams } = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_streams", "-of", "json", output], { encoding: "utf8" }));
+    const video = streams.find((stream) => stream.codec_type === "video");
+    const audio = streams.find((stream) => stream.codec_type === "audio");
+    assert.deepEqual([video.codec_name, video.width, video.height, video.avg_frame_rate,
+      Number(video.nb_frames), Number(video.duration)], ["h264", width, height, "30/1", 30, 1]);
+    assert.equal(audio.codec_name, "aac");
+    assert.ok(Number(audio.duration) >= 0.96);
+    console.log(`${profile}: ${width} × ${height}, H.264 + AAC, 30 frames.`);
+  }
+  const job = {
+    clientId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    briefId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    approvalDigest: "a".repeat(64),
+    profile: "social",
+  };
+  const source = JSON.parse(await readFile(brief, "utf8")).approved_brief;
+  const approvedSingle = {
+    ...source, id: job.briefId, client_id: job.clientId,
+    approval_digest: job.approvalDigest, content_format: "single",
+  };
+  const objects = new Map();
+  let renders = 0;
+  let uploads = 0;
+  const ports = {
+    job,
+    bucket: {
+      async download(key) {
+        const bytes = objects.get(key);
+        return bytes ? { data: new Blob([bytes]) } : { error: { statusCode: "404" } };
+      },
+      async upload(key, bytes, options) {
+        assert.equal(options.upsert, false);
+        assert.equal(options.contentType, "video/mp4");
+        assert.equal(objects.has(key), false);
+        uploads++;
+        objects.set(key, Buffer.from(bytes));
+        return {};
+      },
+    },
+    async loadApprovedBrief() { return approvedSingle; },
+    async render(args) {
+      renders++;
+      return renderVideo(args);
+    },
+    async fileForReview({ key, receipt }) {
+      assert.equal(key, `${job.clientId}/video/approved-briefs/${job.briefId}/${job.approvalDigest}/social.mp4`);
+      const bytes = objects.get(key);
+      assert.equal(receipt.sha256, createHash("sha256").update(bytes).digest("hex"));
+      assert.equal(receipt.bytes, bytes.length);
+      return { key, receipt };
+    },
+  };
+  const first = await runApprovedBriefJob(ports);
+  assert.deepEqual(await runApprovedBriefJob(ports), first);
+  assert.equal(renders, 1);
+  assert.equal(uploads, 1);
+  console.log("Approved Single video: rendered once, verified stored bytes, and reused the MP4 on retry.");
+} finally {
+  await rm(dir, { recursive: true, force: true });
+}

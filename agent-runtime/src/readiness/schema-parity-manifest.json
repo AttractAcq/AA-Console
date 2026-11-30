@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "migrationSourceDigest": "435ed3bc33a796621aeb5cf2ad112bf5ff57ca0717a37df6d5f02c10933ce789",
+  "migrationSourceDigest": "5db34461656e0ceb9352bc8f28195000922dff7bad2c46d141974ce25cfa0bad",
   "generatedTypesSha256": "d387715177035a51231473bdebd0f38ba3908a38411d3336c37275cceaaf4d1f",
   "generatedSchemaBodySha256": "73a3d52b18614a6c3b587a9a66e9657c73ec4fb1d9e95229908c32e65d4b9c3a",
   "localMigrations": [
@@ -5162,6 +5162,20 @@
       "filename": "20261124063500_720_local_video_review_filing.sql",
       "sha256": "b89ffc7ba3b956388c39bc6c527ef62a208f56b7f6f149e65751c16050cbf92c",
       "trimmedMd5": "cfddcd0a3ae5c811d5c3eaa95395abb4"
+    },
+    {
+      "version": "20261124063600",
+      "name": "721_local_video_worker_rpc",
+      "filename": "20261124063600_721_local_video_worker_rpc.sql",
+      "sha256": "39a11226ae6b6eeaaeae3f8d6fb0cdda9e24f7110973832c1e0aee632f9e71a3",
+      "trimmedMd5": "34d02492f8b00de3397457b4d8bc9f9d"
+    },
+    {
+      "version": "20261124063700",
+      "name": "722_campaign_local_single_video",
+      "filename": "20261124063700_722_campaign_local_single_video.sql",
+      "sha256": "f6021721c3954aa7e5047ac8f61c6852ecedae9f290a0592d6ebd09c91daba59",
+      "trimmedMd5": "e46166ba1a5ffd721e1522f8747753d6"
     }
   ],
   "historySql": "select version,name,\n  coalesce(cardinality(statements),0)::integer as statement_count,\n  md5(array_to_string(statements,chr(10))) as stored_sql_md5,\n  case when cardinality(statements)=1 then md5(rtrim(statements[1],' ' || chr(10) || chr(13) || chr(9))) else null end as single_statement_trimmed_md5\n  from supabase_migrations.schema_migrations order by version",

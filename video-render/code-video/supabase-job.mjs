@@ -1,1 +1,58 @@
-aW1wb3J0IHsgY3JlYXRlSGFzaCB9IGZyb20gIm5vZGU6Y3J5cHRvIjsKaW1wb3J0IHsgcnVuQXBwcm92ZWRCcmllZkpvYiB9IGZyb20gIi4vYXBwcm92ZWQtam9iLm1qcyI7CmltcG9ydCB7IHJlbmRlclZpZGVvIH0gZnJvbSAiLi9yZW5kZXIubWpzIjsKCmV4cG9ydCBhc3luYyBmdW5jdGlvbiBydW5TdXBhYmFzZUxvY2FsVmlkZW9Kb2Ioc2IsIHJvdywgeyBzaWduYWwgfSA9IHt9KSB7CiAgY29uc3QgbGVhc2UgPSB7IHBfam9iX2lkOiByb3cuaWQsIHBfbGVhc2Vfb3duZXI6IHJvdy5sZWFzZV9vd25lciB9OwogIGNvbnN0IGJ1Y2tldCA9IHNiLnN0b3JhZ2UuZnJvbSgiY2xpZW50LW1lZGlhIik7CiAgY29uc3Qgam9iID0gewogICAgY2xpZW50SWQ6IHJvdy5jbGllbnRfaWQsCiAgICBicmllZklkOiByb3cuaW5wdXRfaWQsCiAgICBwcm9maWxlOiByb3cucGFyYW1zPy5wcm9maWxlLAogICAgYXBwcm92YWxEaWdlc3Q6IHJvdy5wYXJhbXM/LmFwcHJvdmFsX2RpZ2VzdCwKICB9OwoKICBhc3luYyBmdW5jdGlvbiBsb2FkQXBwcm92ZWRCcmllZigpIHsKICAgIHNpZ25hbD8udGhyb3dJZkFib3J0ZWQoKTsKICAgIGNvbnN0IHJlcXVlc3QgPSBzYi5ycGMoImxvY2FsX3ZpZGVvX3dvcmtlcl9pbnB1dF92MSIsIGxlYXNlKTsKICAgIGNvbnN0IHsgZGF0YSwgZXJyb3IgfSA9IGF3YWl0IChzaWduYWwgPyByZXF1ZXN0LmFib3J0U2lnbmFsKHNpZ25hbCkgOiByZXF1ZXN0KTsKICAgIGlmIChlcnJvcikgdGhyb3cgbmV3IEVycm9yKCJDb3VsZCBub3QgbG9hZCB0aGUgYXBwcm92ZWQgbG9jYWwgcmVuZGVyIGlucHV0LiIsIHsgY2F1c2U6IGVycm9yIH0pOwogICAgcmV0dXJuIGRhdGE7CiAgfQoKICByZXR1cm4gcnVuQXBwcm92ZWRCcmllZkpvYih7CiAgICBqb2IsCiAgICBidWNrZXQsCiAgICBsb2FkQXBwcm92ZWRCcmllZiwKICAgIHJlbmRlcjogKGFyZ3MpID0+IHJlbmRlclZpZGVvKHsgLi4uYXJncywgc2lnbmFsIH0pLAogICAgYXN5bmMgZmlsZUZvclJldmlldyh7IGtleSwgcmVjZWlwdCB9KSB7CiAgICAgIGNvbnN0IHNuYXBzaG90ID0gYXdhaXQgbG9hZEFwcHJvdmVkQnJpZWYoKTsKICAgICAgaWYgKCFzbmFwc2hvdD8ub2JqZWN0X2lkKSB0aHJvdyBuZXcgRXJyb3IoIlRoZSBhcHByb3ZlZCBwcml2YXRlIHJlbmRlciBpcyB1bmF2YWlsYWJsZS4iKTsKICAgICAgY29uc3QgeyBkYXRhOiBvYmplY3QsIGVycm9yOiBkb3dubG9hZEVycm9yIH0gPSBhd2FpdCBidWNrZXQuZG93bmxvYWQoa2V5KTsKICAgICAgaWYgKGRvd25sb2FkRXJyb3IgfHwgIW9iamVjdCkgewogICAgICAgIHRocm93IG5ldyBFcnJvcigiQ291bGQgbm90IHZlcmlmeSB0aGUgcHJpdmF0ZSByZW5kZXIgYmVmb3JlIGZpbGluZy4iLCB7IGNhdXNlOiBkb3dubG9hZEVycm9yIH0pOwogICAgICB9CiAgICAgIGNvbnN0IGJ5dGVzID0gQnVmZmVyLmZyb20oYXdhaXQgb2JqZWN0LmFycmF5QnVmZmVyKCkpOwogICAgICBpZiAoYnl0ZXMubGVuZ3RoICE9PSByZWNlaXB0LmJ5dGVzIHx8IGNyZWF0ZUhhc2goInNoYTI1NiIpLnVwZGF0ZShieXRlcykuZGlnZXN0KCJoZXgiKSAhPT0gcmVjZWlwdC5zaGEyNTYpIHsKICAgICAgICB0aHJvdyBuZXcgRXJyb3IoIlByaXZhdGUgTVA0IGRpZmZlcnMgZnJvbSB0aGUgYXBwcm92ZWQgcmVuZGVyIHJlY2VpcHQuIik7CiAgICAgIH0KCiAgICAgIHNpZ25hbD8udGhyb3dJZkFib3J0ZWQoKTsKICAgICAgY29uc3QgcmVxdWVzdCA9IHNiLnJwYygiZmlsZV9sb2NhbF92aWRlb193b3JrZXJfcmVuZGVyX3YxIiwgewogICAgICAgIC4uLmxlYXNlLAogICAgICAgIHBfc2hhMjU2OiByZWNlaXB0LnNoYTI1NiwKICAgICAgICBwX2ZpbGVfYnl0ZXM6IHJlY2VpcHQuYnl0ZXMsCiAgICAgICAgcF93aWR0aDogcmVjZWlwdC53aWR0aCwKICAgICAgICBwX2hlaWdodDogcmVjZWlwdC5oZWlnaHQsCiAgICAgICAgcF9mcHM6IHJlY2VpcHQuZnBzLAogICAgICAgIHBfZnJhbWVzOiByZWNlaXB0LmZyYW1lcywKICAgICAgICBwX29iamVjdF9pZDogc25hcHNob3Qub2JqZWN0X2lkLAogICAgICAgIHBfb2JqZWN0X3ZlcnNpb246IHNuYXBzaG90Lm9iamVjdF92ZXJzaW9uLAogICAgICAgIHBfb2JqZWN0X3VwZGF0ZWRfYXQ6IHNuYXBzaG90Lm9iamVjdF91cGRhdGVkX2F0LAogICAgICB9KTsKICAgICAgY29uc3QgeyBkYXRhLCBlcnJvciB9ID0gYXdhaXQgKHNpZ25hbCA/IHJlcXVlc3QuYWJvcnRTaWduYWwoc2lnbmFsKSA6IHJlcXVlc3QpOwogICAgICBpZiAoZXJyb3IgfHwgIWRhdGEpIHRocm93IG5ldyBFcnJvcigiQ291bGQgbm90IGZpbGUgdGhlIHByaXZhdGUgcmVuZGVyIGZvciByZXZpZXcuIiwgeyBjYXVzZTogZXJyb3IgfSk7CiAgICAgIHJldHVybiBkYXRhOwogICAgfSwKICB9KTsKfQo=
+import { createHash } from "node:crypto";
+import { runApprovedBriefJob } from "./approved-job.mjs";
+import { renderVideo } from "./render.mjs";
+
+export async function runSupabaseLocalVideoJob(sb, row, { signal } = {}) {
+  const lease = { p_job_id: row.id, p_lease_owner: row.lease_owner };
+  const bucket = sb.storage.from("client-media");
+  const job = {
+    clientId: row.client_id,
+    briefId: row.input_id,
+    profile: row.params?.profile,
+    approvalDigest: row.params?.approval_digest,
+  };
+
+  async function loadApprovedBrief() {
+    signal?.throwIfAborted();
+    const request = sb.rpc("local_video_worker_input_v1", lease);
+    const { data, error } = await (signal ? request.abortSignal(signal) : request);
+    if (error) throw new Error("Could not load the approved local render input.", { cause: error });
+    return data;
+  }
+
+  return runApprovedBriefJob({
+    job,
+    bucket,
+    loadApprovedBrief,
+    render: (args) => renderVideo({ ...args, signal }),
+    async fileForReview({ key, receipt }) {
+      const snapshot = await loadApprovedBrief();
+      if (!snapshot?.object_id) throw new Error("The approved private render is unavailable.");
+      const { data: object, error: downloadError } = await bucket.download(key);
+      if (downloadError || !object) {
+        throw new Error("Could not verify the private render before filing.", { cause: downloadError });
+      }
+      const bytes = Buffer.from(await object.arrayBuffer());
+      if (bytes.length !== receipt.bytes || createHash("sha256").update(bytes).digest("hex") !== receipt.sha256) {
+        throw new Error("Private MP4 differs from the approved render receipt.");
+      }
+
+      signal?.throwIfAborted();
+      const request = sb.rpc("file_local_video_worker_render_v1", {
+        ...lease,
+        p_sha256: receipt.sha256,
+        p_file_bytes: receipt.bytes,
+        p_width: receipt.width,
+        p_height: receipt.height,
+        p_fps: receipt.fps,
+        p_frames: receipt.frames,
+        p_object_id: snapshot.object_id,
+        p_object_version: snapshot.object_version,
+        p_object_updated_at: snapshot.object_updated_at,
+      });
+      const { data, error } = await (signal ? request.abortSignal(signal) : request);
+      if (error || !data) throw new Error("Could not file the private render for review.", { cause: error });
+      return data;
+    },
+  });
+}
