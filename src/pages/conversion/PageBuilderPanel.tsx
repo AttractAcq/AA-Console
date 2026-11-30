@@ -1,3 +1,4 @@
+import { Modal } from "../../components/Modal";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Plus, Trash2 } from "lucide-react";
@@ -82,6 +83,7 @@ export function PageBuilderPanel({
   const [buildOpen, setBuildOpen] = useState(false);
   const [briefing, setBriefing] = useState(false);
   const [aiBrief, setAiBrief] = useState<string | null>(null);
+  const [actionsPageId, setActionsPageId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [formPageId, setFormPageId] = useState<string | null>(null);
   const { clientId: routeClientId } = useParams<{ clientId: string }>();
@@ -380,6 +382,89 @@ export function PageBuilderPanel({
 
       {visiblePages.length === 0 ? (
         <EmptyState label={selectedCampaignId ? "No page linked to this campaign yet" : "No pages built yet"} />
+      ) : selectedCampaignId ? (
+        <div className="overflow-x-auto rounded-lg border border-border">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-muted"><tr><th className="p-3">Page</th><th className="p-3">Status</th><th className="p-3">Revision</th><th className="p-3">Open</th><th className="p-3">Actions</th></tr></thead>
+            <tbody>{visiblePages.map((p) => <tr key={p.id} className="border-t border-border">
+              <td className="p-3 font-medium">{p.title}</td>
+              <td className="p-3 capitalize">{p.published_url ? "Live" : p.status}</td>
+              <td className="p-3">{p.current_revision ?? "—"}</td>
+              <td className="p-3">{p.html ? <Button onClick={() => setOpenId(p.id)}>Open the page</Button> : "—"}
+                {p.published_url && <a className="ml-2 underline" href={p.published_url} target="_blank" rel="noreferrer">Live page</a>}</td>
+              <td className="p-3">
+                <Button aria-haspopup="dialog" onClick={() => setActionsPageId(p.id)}>Actions</Button>
+                {actionsPageId === p.id && <Modal open title={`Actions for ${p.title}`} onClose={() => setActionsPageId(null)}>
+                  <div className="flex flex-wrap items-center gap-2">{p.html && <Button onClick={() => { setActionsPageId(null); setOpenId(p.id); }}>Edit page</Button>}
+                  {p.html && <Button disabled={!clientId || busyPageId !== null} onClick={async () => {
+                    if (!clientId) return;
+                    setBusyPageId(p.id);
+                    setActionError(null);
+                    try {
+                      const { error } = await supabase.rpc("enqueue_agent_job", {
+                        p_agent_key: "page_audit", p_client_id: clientId, p_input_table: "client_pages", p_input_id: p.id,
+                      });
+                      if (error) setActionError(error.message);
+                      else setNotice("Page audit queued. Open the page to review suggested edits in Polish.");
+                      setActionsPageId(null);
+                    } finally { setBusyPageId(null); }
+                  }}>Suggest edits</Button>}
+                  {!p.html && <Button disabled={busyPageId !== null || !clientId} onClick={async () => {
+                    if (!clientId) return;
+                    setBusyPageId(p.id);
+                    setActionError(null);
+                    try {
+                      const { error } = await supabase.rpc("enqueue_agent_job", {
+                        p_agent_key: "landing_page", p_client_id: clientId, p_input_table: "client_pages", p_input_id: p.id,
+                      });
+                      if (error) throw error;
+                      setActionsPageId(null);
+                      setNotice("Page build queued.");
+                      void refresh();
+                    } catch (error) {
+                      setActionError(error instanceof Error ? error.message : String((error as { message?: string }).message ?? error));
+                      setActionsPageId(null);
+                    } finally { setBusyPageId(null); }
+                  }}>Build</Button>}
+                {!isRecruitment && p.html && !p.published_url && pageLinks.some((link) => link.page_id === p.id) && (
+                  <button
+                    type="button"
+                    onClick={() => { setActionsPageId(null); setFormPageId(p.id); }}
+                    disabled={p.html.includes("<!-- aa-page-capture-form -->") || busyPageId !== null}
+                    className="mb-3 rounded text-sm font-medium text-brand-strong hover:underline disabled:opacity-50"
+                  >
+                    {p.html.includes("<!-- aa-page-capture-form -->") ? "Lead form added" : "Add lead form to revision"}
+                  </button>
+                )}
+                {pageLinks.some((link) => link.page_id === p.id &&
+                  campaigns.some((campaign) => campaign.id === link.campaign_id &&
+                    // 'both' is a v6 route like the other two; omitting it hid
+                    // the approval button on a campaign that has pages to approve.
+                    (campaign.acquisition_mode === "organic"
+                      || campaign.acquisition_mode === "paid"
+                      || campaign.acquisition_mode === "both"))) ? (
+                  <PageApprovalButton pageId={p.id}
+                    ready={Boolean(p.html && p.current_revision) &&
+                      repos.some((repo) => repo.status === "ready" && Boolean(repo.pages_url))} />
+                ) : <PublishButton
+                  page={{
+                    id: p.id,
+                    title: p.title,
+                    html: p.html,
+                    publish_status: p.publish_status,
+                    published_url: p.published_url,
+                    site_repository_id: p.site_repository_id,
+                  }}
+                  repos={repos}
+                  onPublished={() => void refresh()}
+                />}
+                    <Button disabled={busyPageId !== null} onClick={() => { setActionsPageId(null); void deletePage(p); }}>Delete page</Button>
+                  </div>
+                </Modal>}
+              </td>
+            </tr>)}</tbody>
+          </table>
+        </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {visiblePages.map((p) => (

@@ -7,7 +7,6 @@ import { useSignedPreviewPaths } from "../../lib/useSignedPreviewPaths";
 import { cn } from "../../lib/cn";
 import { MAX_FRAMES, MIN_FRAMES, STORY_SIZE, formatLabel, sizeFitsFormat } from "../../lib/contentFormat";
 import { framePlanLines } from "../../lib/framePlan";
-import { isPhase1MotionBrief } from "../../lib/reelShots";
 
 type Brief = {
   id: string;
@@ -75,10 +74,7 @@ export function ApproveAndBuildModal({
   const [frameCount, setFrameCount] = useState("");
   const [framePlan, setFramePlan] = useState("");
 
-  const phase1Motion = isPhase1MotionBrief(brief);
-  // A video that is not an F6/F7 reel is still made by a person. A Phase 1
-  // reel may take the AI route through still generation and Higgsfield.
-  const peopleOnlyVideo = brief?.media_type === "video" && !phase1Motion;
+  const peopleOnlyVideo = brief?.media_type === "video";
   const isVideoBrief = brief?.media_type === "video";
   // Only a carousel or a story has frames to ask about. A reel's shot plan
   // is already on the brief; typing over it would replace the JSON shots.
@@ -182,8 +178,8 @@ export function ApproveAndBuildModal({
           p_reference_path: reference?.path ?? undefined,
           // Omitted rather than sent as null: the generated Args type has
           // these as optional, and null is not the same as absent to it.
-          ...(isFramed && !phase1Motion && lines.length > 0 ? { p_frame_plan: lines } : {}),
-          ...(isFramed && !phase1Motion && lines.length === 0 && Number.isFinite(typedCount) && typedCount > 0
+          ...(isFramed && lines.length > 0 ? { p_frame_plan: lines } : {}),
+          ...(isFramed && lines.length === 0 && Number.isFinite(typedCount) && typedCount > 0
             ? { p_frame_count: typedCount }
             : {}),
         });
@@ -249,7 +245,6 @@ export function ApproveAndBuildModal({
             <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">The brief</h3>
             <p className="mb-2 text-xs text-muted-foreground">
               {brief.format_code ?? formatLabel(brief.content_format)} · {brief.production_method ?? "Production route not specified"}
-              {phase1Motion ? ` · ${brief.frame_plan?.length ?? 0} planned shots` : ""}
             </p>
             <div className="max-h-40 overflow-y-auto rounded-md border border-border bg-muted/40 p-3">
               <p className="whitespace-pre-wrap text-sm text-foreground">{brief.body ?? "(no detail on this brief)"}</p>
@@ -274,10 +269,8 @@ export function ApproveAndBuildModal({
                 </span>
                 <span className="mt-1 block text-xs text-muted-foreground">
                   {peopleOnlyVideo
-                    ? "AI creation currently supports F6/F7 reels with a shot plan. Assign this video to a person."
-                    : phase1Motion
-                      ? "Builds shot stills, animates them with Higgsfield, then queues an AI cut for review."
-                      : "Writes the creative concept, then renders it. Text and image only."}
+                    ? "Use the local video workspace for AI video, or assign this brief to an editor."
+                    : "Writes the creative concept, then renders it. Text and image only."}
                 </span>
               </button>
 
@@ -299,17 +292,7 @@ export function ApproveAndBuildModal({
             </div>
           </section>
 
-          {route === "ai" && phase1Motion && (
-            <section>
-              <p className="rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-                This queues an opening still for each planned shot, then Higgsfield clips and an edited cut.
-                Higgsfield must be configured for the video build to run. Follow progress under Media → Reel shots;
-                approve the finished cut there.
-              </p>
-            </section>
-          )}
-
-          {route === "ai" && !phase1Motion && (
+          {route === "ai" && (
             <section className="space-y-4">
               <div>
                 <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Quality</h3>
