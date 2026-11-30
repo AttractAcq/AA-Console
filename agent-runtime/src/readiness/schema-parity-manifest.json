@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "migrationSourceDigest": "aefec9cd8b02c0db6f750593e9374b4f762f1403de3ec63c2e2805ec1907a42d",
+  "migrationSourceDigest": "755bd2942e2516e21aa009509b84ab227e1b158921261a3a065ea77cc89d3f4f",
   "generatedTypesSha256": "08c763350825dde636fe1d57065ad388eb74987055d96a843cf5fd388be8c755",
   "generatedSchemaBodySha256": "306a264bb3a7fd40162959c023894307263118c57239dc56770cfc05251fd8d6",
   "localMigrations": [
@@ -5174,8 +5174,8 @@
       "version": "20261124063700",
       "name": "722_campaign_local_single_video",
       "filename": "20261124063700_722_campaign_local_single_video.sql",
-      "sha256": "4bbe7cb744de6724eb482bd5f209f33546f00f5f05dbe9a203595a65f76fbeff",
-      "trimmedMd5": "abf589d617b0c9a3a4082cd49a4b50f6"
+      "sha256": "6785488fe70f96297dbc921ab246aa6ace9323bfed806529dcbde116037207db",
+      "trimmedMd5": "e60f730c8e95b78bb51e99601b99c0b5"
     },
     {
       "version": "20261124063800",
