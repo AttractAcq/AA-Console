@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "migrationSourceDigest": "611945bd54ae86c1830ac699a754b73ec786d12c2fbd61d5c75aca5bb73dbc5e",
+  "migrationSourceDigest": "62b48a0c46fccdf8decd7ab57e6f333bb73a9018adf303afcd64c1fbe8992d96",
   "generatedTypesSha256": "d387715177035a51231473bdebd0f38ba3908a38411d3336c37275cceaaf4d1f",
   "generatedSchemaBodySha256": "73a3d52b18614a6c3b587a9a66e9657c73ec4fb1d9e95229908c32e65d4b9c3a",
   "localMigrations": [
@@ -5141,6 +5141,13 @@
       "filename": "20261124063200_717_campaign_motion_followup.sql",
       "sha256": "453f69c4bacfd6c57a38ff5d48b0215e92343ff89e5fd8c2a3aa4a164c0e305c",
       "trimmedMd5": "fd68ac405963c7b2934a1729c2f29739"
+    },
+    {
+      "version": "20261124063300",
+      "name": "718_single_video_storyboard_frames",
+      "filename": "20261124063300_718_single_video_storyboard_frames.sql",
+      "sha256": "4c243d74616425d2f69ecd9c420312d7eaad88bfa25903545229da1cfc9bd112",
+      "trimmedMd5": "b38f484dbb07f5e3d932bad9dede26e1"
     }
   ],
   "historySql": "select version,name,\n  coalesce(cardinality(statements),0)::integer as statement_count,\n  md5(array_to_string(statements,chr(10))) as stored_sql_md5,\n  case when cardinality(statements)=1 then md5(rtrim(statements[1],' ' || chr(10) || chr(13) || chr(9))) else null end as single_statement_trimmed_md5\n  from supabase_migrations.schema_migrations order by version",
