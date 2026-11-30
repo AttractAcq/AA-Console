@@ -827,7 +827,7 @@ function CampaignExecutionPanelContent() {
             <div className="mt-3 flex justify-end">
               <button type="button" className={buttonClass}
                 disabled={busy || c.plan_approved_at === null || sweeping.has(c.id)}
-                title={c.plan_approved_at === null ? "Approve the plan first" : undefined}
+                title={c.plan_approved_at === null ? "Approve the plan first" : `Generate ${c.content_count} ${c.content_count === 1 ? "piece" : "pieces"} of planned content`}
                 onClick={() => void sweep(c)}>
                 {sweeping.has(c.id) ? "Generation queued…" : "Generate all campaign assets"}
               </button>
