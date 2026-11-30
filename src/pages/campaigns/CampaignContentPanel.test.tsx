@@ -21,7 +21,7 @@ vi.mock("../../lib/supabase", () => ({
 }));
 vi.mock("../../lib/media", () => ({ signPaths: async () => new Map() }));
 vi.mock("../../components/briefs/ApproveAndBuildModal", () => ({ ApproveAndBuildModal: (props: unknown) => { build(props); return null; } }));
-vi.mock("../../components/briefs/BriefDetailModal", () => ({ BriefDetailModal: () => null }));
+vi.mock("../../components/briefs/BriefDetailModal", () => ({ BriefDetailModal: ({ open, reviewActions }: { open: boolean; reviewActions?: import("react").ReactNode }) => open ? <div role="dialog" aria-label="Brief review">{reviewActions}</div> : null }));
 vi.mock("../../components/MediaDetailModal", () => ({ MediaDetailModal: () => null }));
 vi.mock("../motion/CodeVideoProjectsPanel", () => ({
   CodeVideoProjectsPanel: (props: { campaignBinding: {
@@ -75,7 +75,7 @@ beforeEach(() => {
       eq: (...args: unknown[]) => { filters(table, ...args); return chain; },
       in: (...args: unknown[]) => { filters(table, ...args); return chain; },
       order: () => chain,
-      maybeSingle: async () => ({ data: { id: idea.id }, error: null }),
+      maybeSingle: async () => ({ data: table === "client_briefs" ? { ...brief, media_type: "video", status: "approved" } : { id: idea.id }, error: null }),
       then: (resolve: (value: unknown) => unknown) => Promise.resolve({
         error: null,
         data: table === "campaign_manifest_versions" ? [{ id: "manifest-1", version: 3 }] : table === "client_ideas"
@@ -379,4 +379,25 @@ it("opens the idea editor from either dialog and saves only the campaign idea", 
     strategic_reason: idea.strategic_reason,
   }));
   expect(filters).toHaveBeenCalledWith("client_ideas", "updated_at", idea.updated_at);
+});
+
+it("routes the Organic Generate action for an approved reel to the local render worker", async () => {
+  briefRows = [{ ...brief, media_type: "video", content_format: "reel", status: "approved" }];
+  show({ route: "organic", routePositions: [1], layout: "v2" });
+  fireEvent.click(await screen.findByRole("button", { name: "Actions" }));
+  fireEvent.click(screen.getByRole("button", { name: "Generate" }));
+  await waitFor(() => expect(rpc).toHaveBeenCalledWith("request_campaign_local_video_v1", expect.objectContaining({ p_brief_id: "brief-1", p_campaign_id: "campaign-1" })));
+});
+
+it("approves the exact Organic video brief before opening local generation", async () => {
+  briefRows = [{ ...brief, media_type: "video", status: "draft", updated_at: idea.updated_at }];
+  show({ route: "organic", routePositions: [1], layout: "v2" });
+  fireEvent.click(await screen.findByRole("button", { name: /^Brief$/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Approve brief" }));
+  const generate = await screen.findByRole("button", { name: "Generate video" });
+  expect(filters).toHaveBeenCalledWith("client_briefs", "updated_at", idea.updated_at);
+  expect(update).toHaveBeenCalledWith({ status: "approved" });
+  expect(rpc).not.toHaveBeenCalledWith("build_brief_with_ai", expect.anything());
+  fireEvent.click(generate);
+  await waitFor(() => expect(rpc).toHaveBeenCalledWith("request_campaign_local_video_v1", expect.objectContaining({ p_brief_id: "brief-1" })));
 });
