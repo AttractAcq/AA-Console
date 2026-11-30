@@ -84,31 +84,28 @@ describe("campaign sweep uses planned ideas", () => {
     }
     if (hasFiledBrief) {
       expect(steps.map((step) => step.args.p_step_key)).not.toContain("piece1_brief");
-      expect(steps.find((step) => step.args.p_step_key === "piece1_create")?.args).toMatchObject({
-        p_input_table: "client_briefs", p_input_id: "filed-brief", p_dependencies: [],
-      });
-      expect(steps.find((step) => step.args.p_step_key === "piece1_motion")?.args).toMatchObject({
-        p_input_id: "filed-brief", p_dependencies: ["piece1_create"],
+      expect(steps.find((step) => step.args.p_step_key === "piece1_edit")?.args).toMatchObject({
+        p_agent_key: "local_video_render", p_input_table: "client_briefs",
+        p_input_id: "filed-brief", p_dependencies: [],
       });
       expect(steps.find((step) => step.args.p_step_key === "piece2_brief")?.args.p_input_id).toBe("idea-2");
       return;
     }
     expect(steps.map((step) => step.args.p_step_key)).toEqual([
-      "piece1_brief", "piece1_create", "piece1_motion", "piece1_edit",
+      "piece1_brief", "piece1_edit",
       "piece2_brief", "piece2_create", "conversion_page", "conversion_sales_agent",
       "conversion_lead_magnet",
     ]);
-    for (const step of steps.slice(0, 4)) {
-      expect(step.args.p_input_params).toEqual(videoFormat === "reel" ? {} : { [`campaign_video_${videoFormat}`]: true });
-    }
+    expect(steps[1]?.args).toMatchObject({ p_agent_key: "local_video_render",
+      p_dependencies: ["piece1_brief"], p_input_from_step_key: "piece1_brief" });
     expect(steps[0]?.args).toMatchObject({ p_input_id: "idea-1", p_input_from_step_key: null });
-    expect(steps[4]?.args).toMatchObject({ p_input_id: "idea-2", p_input_from_step_key: null });
+    expect(steps[2]?.args).toMatchObject({ p_input_id: "idea-2", p_input_from_step_key: null });
     expect(calls.find((call) => call.name === "create_workflow_run")?.args.p_input_snapshot)
-      .toMatchObject({ planned_idea_ids: ["idea-1", "idea-2"],
+      .toMatchObject({ planned_idea_ids: ["idea-1", "idea-2"], local_single_video: true,
         needs_landing_page: true, needs_sales_agent: true, needs_lead_magnet: true });
-    expect(steps[7]?.args).toMatchObject({ p_step_key: "conversion_sales_agent",
+    expect(steps[5]?.args).toMatchObject({ p_step_key: "conversion_sales_agent",
       p_dependencies: ["conversion_page"], p_input_id: "agent-1" });
-    expect(steps[8]?.args).toMatchObject({ p_step_key: "conversion_lead_magnet",
+    expect(steps[6]?.args).toMatchObject({ p_step_key: "conversion_lead_magnet",
       p_dependencies: [], p_agent_key: "lead_magnet_build", p_input_id: "magnet-1" });
     expect(calls.filter((call) => call.name === "create_delivery_work_item_v6"))
       .toHaveLength(2);
