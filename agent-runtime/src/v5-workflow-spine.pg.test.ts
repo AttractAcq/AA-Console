@@ -1237,7 +1237,7 @@ it("queues a local Campaign Factory Single and accepts its unchanged private MP4
     '${run.id}','piece1_edit','{}','local_video_render','client_briefs','${briefId}')`);
   const queue = `select enqueue_workflow_step_job(r,s,'${briefId}') as id
     from workflow_runs r join workflow_steps s on s.run_id=r.id where s.id='${step.id}'`;
-  await expect(service(queue)).rejects.toThrow("Approve the exact Single video brief");
+  await expect(service(queue)).rejects.toThrow("Approve the exact video brief");
   await db.exec(`update client_briefs set status='approved' where id='${briefId}'`);
   const job = await service<{ id: string }>(queue);
   await db.exec(`
