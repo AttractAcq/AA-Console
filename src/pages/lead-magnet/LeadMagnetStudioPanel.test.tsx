@@ -135,7 +135,7 @@ describe("campaign magnet work", () => {
     expect(screen.queryByRole("button", { name: "New magnet" })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: `Actions for ${magnet.name}` }));
-    await userEvent.click(screen.getByRole("menuitem", { name: "New version" }));
+    await userEvent.click(screen.getByRole("button", { name: "New version" }));
     expect(screen.getByRole("option", { name: magnet.name })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: otherMagnet.name })).not.toBeInTheDocument();
   });

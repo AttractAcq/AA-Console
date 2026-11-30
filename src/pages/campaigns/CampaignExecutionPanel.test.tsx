@@ -161,7 +161,6 @@ async function open(name = "Winter full-arch push") {
  */
 async function press(name: string, { confirm = true } = {}) {
   await userEvent.click(screen.getByRole("tab", { name: "Overview" }));
-  await userEvent.click(screen.getByRole("button", { name: "Action buttons" }));
   await userEvent.click(screen.getByRole("button", { name }));
   if (confirm) await userEvent.click(screen.getByRole("button", { name: "Continue" }));
 }
@@ -225,7 +224,6 @@ describe("campaign pages", () => {
     const view = show([planned()], READY);
     await open();
     await userEvent.click(screen.getByRole("tab", { name: "Overview" }));
-    await userEvent.click(screen.getByRole("button", { name: "Action buttons" }));
     await userEvent.click(screen.getByRole("button", { name: "Launch" }));
     expect(screen.getByRole("dialog", { name: "Confirm campaign action" })).toBeInTheDocument();
 
@@ -252,7 +250,6 @@ describe("campaign pages", () => {
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Overview", "Opportunity", "Plan", "Content", "Launch state"]);
     expect(screen.queryByRole("button", { name: "Action buttons" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "Overview" }));
-    await userEvent.click(screen.getByRole("button", { name: "Action buttons" }));
     await userEvent.click(screen.getByRole("button", { name: "Launch" }));
     expect(screen.getByRole("dialog", { name: "Confirm campaign action" })).toHaveTextContent("Launch");
     expect(rpc).not.toHaveBeenCalledWith("launch_campaign", expect.anything());
@@ -263,10 +260,10 @@ describe("campaign pages", () => {
   it("shows paid build tabs for paid campaigns", async () => {
     show([planned({ acquisition_mode: "paid", paid_platform: "meta" })], READY);
     expect(await screen.findByRole("heading", { name: "Winter full-arch push" })).toBeInTheDocument();
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Overview", "Opportunity", "Plan", "Content", "Landing Page", "Sales Agent", "Meta Ads", "Launch state"]);
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Overview", "Opportunity", "Plan", "Content", "Landing Page", "Sales Agent", "Launch state"]);
     expect(screen.getAllByText("Book 40 consultations in January")).toHaveLength(2);
     expect(screen.getByText("Chewing is not a cosmetic problem")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("tab", { name: "Meta Ads" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Launch state" }));
     await userEvent.click(screen.getByRole("button", { name: "Build functionality" }));
     expect(screen.getByRole("button", { name: "Budget and countries" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Write build sheet" })).toBeInTheDocument();
@@ -278,9 +275,9 @@ describe("campaign pages", () => {
     expect(await screen.findByRole("heading", { name: "Winter full-arch push" })).toBeInTheDocument();
     expect(screen.getByText("Legacy / unknown · Organic + Paid · Meta Ads")).toBeInTheDocument();
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-      "Overview", "Opportunity", "Plan", "Content", "Landing Page", "Sales Agent", "Meta Ads", "Launch state",
+      "Overview", "Opportunity", "Plan", "Content", "Landing Page", "Sales Agent", "Launch state",
     ]);
-    await userEvent.click(screen.getByRole("tab", { name: "Meta Ads" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Launch state" }));
     expect(screen.getByRole("heading", { name: "Meta paid handoff" })).toBeInTheDocument();
   });
 
@@ -314,10 +311,13 @@ describe("campaign pages", () => {
       needs_lead_magnet: false })]);
     expect(await screen.findByRole("heading", { name: "Winter full-arch push" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "Paid" }));
-    expect(screen.getByRole("region", { name: "Campaign production work" })).toBeInTheDocument();
+    expect(screen.queryByText("Campaign production work")).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Paid operator pack" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "Launch" }));
     expect(screen.getByRole("region", { name: "Campaign package readiness" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Campaign production work" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByText("Campaign production work"));
+    expect(await screen.findByRole("region", { name: "Campaign production work" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Launch paid operator pack" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add operator bundle" })).toBeInTheDocument();
   });
@@ -442,7 +442,6 @@ describe("campaign pages", () => {
     // Launch is offered and refused rather than hidden: a paid route goes
     // live through approval, and a missing button does not say that.
     await userEvent.click(screen.getByRole("tab", { name: "Overview" }));
-    await userEvent.click(screen.getByRole("button", { name: "Action buttons" }));
     expect(screen.getByRole("button", { name: "Launch" })).toBeDisabled();
     expect(screen.getByText(/New routes require version-bound human approval/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Meta build")).not.toBeInTheDocument();
@@ -466,7 +465,6 @@ describe("campaign pages", () => {
     expect(screen.queryByText("Spring whitening")).not.toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Campaign plan" })).getByText("instagram, facebook")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "Overview" }));
-    await userEvent.click(screen.getByRole("button", { name: "Action buttons" }));
     expect(screen.getByRole("button", { name: "Launch" })).toBeInTheDocument();
   });
 });
@@ -486,7 +484,6 @@ describe("readiness", () => {
     show();
     await open();
     await userEvent.click(screen.getByRole("tab", { name: "Overview" }));
-    await userEvent.click(screen.getByRole("button", { name: "Action buttons" }));
     expect(screen.getByRole("button", { name: "Launch" })).toBeDisabled();
     // Why it is refused, where the requirements are listed.
     await userEvent.click(await screen.findByRole("tab", { name: "Opportunity" }));
@@ -498,7 +495,6 @@ describe("readiness", () => {
     show([planned()], READY);
     await open();
     await userEvent.click(screen.getByRole("tab", { name: "Overview" }));
-    await userEvent.click(screen.getByRole("button", { name: "Action buttons" }));
     expect(screen.getByRole("button", { name: "Launch" })).toBeEnabled();
     expect(screen.queryByText(/still missing/)).not.toBeInTheDocument();
   });
@@ -509,7 +505,6 @@ describe("readiness", () => {
     show([planned()], []);
     await open();
     await userEvent.click(screen.getByRole("tab", { name: "Overview" }));
-    await userEvent.click(screen.getByRole("button", { name: "Action buttons" }));
     expect(screen.getByRole("button", { name: "Launch" })).toBeDisabled();
   });
 });
@@ -600,7 +595,6 @@ describe("campaign visibility", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Failed to load readiness");
     await open();
     await userEvent.click(screen.getByRole("tab", { name: "Overview" }));
-    await userEvent.click(screen.getByRole("button", { name: "Action buttons" }));
     expect(screen.getByRole("button", { name: "Launch" })).toBeDisabled();
   });
   it("reports a missing route client instead of pretending there are no campaigns", async () => {
@@ -1036,7 +1030,6 @@ describe("deleting a campaign", () => {
     // The page asks in its own dialog now, so the cascade is named on screen
     // rather than in a browser prompt nobody can style or read back.
     await userEvent.click(screen.getByRole("tab", { name: "Overview" }));
-    await userEvent.click(screen.getByRole("button", { name: "Action buttons" }));
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
     const dialog = screen.getByRole("dialog", { name: "Confirm campaign action" });
     expect(dialog).toHaveTextContent(/campaign ideas/i);
@@ -1056,7 +1049,6 @@ describe("deleting a campaign", () => {
     show([planned()], READY);
     await open();
     await userEvent.click(screen.getByRole("tab", { name: "Overview" }));
-    await userEvent.click(screen.getByRole("button", { name: "Action buttons" }));
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
@@ -1176,16 +1168,13 @@ describe("the plan review gate", () => {
     // planner marked its own work approved and nothing stood between a
     // model's plan and the pages and agents it causes.
     show([planned()]);
-    expect(await screen.findByText("This plan has not been reviewed")).toBeInTheDocument();
-    expect(
-      screen.getByText(/Nothing is built from a plan until a person has read it/),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Approve" })).toBeInTheDocument();
   });
 
   it("approves the plan by id, and records an optional note", async () => {
     rpc.mockResolvedValue({ data: null, error: null });
     show([planned()]);
-    await userEvent.click(await screen.findByRole("button", { name: "Approve this plan" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Approve" }));
     await userEvent.type(screen.getByRole("textbox", { name: "Review note (optional)" }), "Budget matches what we agreed.");
     await userEvent.click(screen.getByRole("button", { name: /^Approve plan$/ }));
     await waitFor(() =>
@@ -1199,7 +1188,7 @@ describe("the plan review gate", () => {
   it("sends no note when none is given", async () => {
     rpc.mockResolvedValue({ data: null, error: null });
     show([planned()]);
-    await userEvent.click(await screen.findByRole("button", { name: "Approve this plan" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Approve" }));
     await userEvent.click(screen.getByRole("button", { name: /^Approve plan$/ }));
     await waitFor(() =>
       expect(rpc).toHaveBeenCalledWith("approve_campaign_plan_v6", { p_campaign_id: "camp-1" }),
@@ -1212,8 +1201,7 @@ describe("the plan review gate", () => {
       plan_approved_fingerprint: "abc",
       plan_review_note: "Budget matches what we agreed.",
     })]);
-    expect(await screen.findByText("Plan approved")).toBeInTheDocument();
-    expect(screen.getByText(/Budget matches what we agreed\./)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Approve again" })).toBeInTheDocument();
     // Re-approvable, because correcting a plan withdraws its approval and the
     // corrected plan has to be read again.
     expect(screen.getByRole("button", { name: "Approve again" })).toBeInTheDocument();
@@ -1228,7 +1216,7 @@ describe("the plan review gate", () => {
   it("offers nothing to review on a campaign with no plan", async () => {
     show([planned({ built_at: null, objective: null })]);
     await screen.findByText("Winter full-arch push");
-    expect(screen.queryByText("This plan has not been reviewed")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
   });
 
 });
@@ -1244,9 +1232,9 @@ describe("sweeping a plan into work", () => {
     show([approved({ campaign_kind: "standalone_organic", acquisition_mode: "organic",
       needs_landing_page: false, needs_sales_agent: false, needs_lead_magnet: false })]);
     await open();
-    expect(plan().queryByRole("button", { name: "Generate campaign assets" })).not.toBeInTheDocument();
+    expect(plan().queryByRole("button", { name: "Generate all campaign assets" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "Organic" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Generate campaign assets" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Generate all campaign assets" }));
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("request_campaign_sweep_v6",
       { p_campaign_id: "camp-1" }));
     expect(rpc).not.toHaveBeenCalledWith("create_workflow_run", expect.anything());
@@ -1268,8 +1256,8 @@ describe("sweeping a plan into work", () => {
     // it and read a refusal.
     show([planned()]);
     await open();
-    expect(await plan().findByRole("button", { name: "Sweep into work" })).toBeDisabled();
-    expect(plan().getByText(/Approve the plan first/)).toBeInTheDocument();
+    expect(await plan().findByRole("button", { name: "Generate all campaign assets" })).toBeDisabled();
+    expect(plan().getByRole("button", { name: "Generate all campaign assets" })).toHaveAttribute("title", "Approve the plan first");
   });
 
   it("queues the sweep by campaign id, and nothing else", async () => {
@@ -1279,7 +1267,7 @@ describe("sweeping a plan into work", () => {
     // composes.
     show([approved()]);
     await open();
-    await userEvent.click(await plan().findByRole("button", { name: "Sweep into work" }));
+    await userEvent.click(await plan().findByRole("button", { name: "Generate all campaign assets" }));
     await waitFor(() =>
       expect(rpc).toHaveBeenCalledWith("request_campaign_sweep_v6", { p_campaign_id: "camp-1" }),
     );
@@ -1290,7 +1278,7 @@ describe("sweeping a plan into work", () => {
   it("says how many pieces the chain will cover", async () => {
     show([approved({ content_count: 1 })]);
     await open();
-    expect(await plan().findByText(/1 piece\b/)).toBeInTheDocument();
+    expect(await plan().findByRole("button", { name: "Generate all campaign assets" })).toHaveAttribute("title", "Generate 1 piece of planned content");
   });
 
   it("will not queue a second while one is in flight", async () => {
@@ -1304,8 +1292,7 @@ describe("sweeping a plan into work", () => {
     });
     show([approved()]);
     await open();
-    expect(await plan().findByRole("button", { name: "Sweeping…" })).toBeDisabled();
-    expect(plan().getByText(/A sweep of this campaign is queued/)).toBeInTheDocument();
+    expect(await plan().findByRole("button", { name: "Generation queued…" })).toBeDisabled();
   });
 
   it("is not confused by a sweep of a different campaign", async () => {
@@ -1315,12 +1302,12 @@ describe("sweeping a plan into work", () => {
     });
     show([approved()]);
     await open();
-    expect(await plan().findByRole("button", { name: "Sweep into work" })).toBeEnabled();
+    expect(await plan().findByRole("button", { name: "Generate all campaign assets" })).toBeEnabled();
   });
 
   it("offers no sweep on a campaign with no plan", async () => {
     show([planned({ built_at: null, objective: null })]);
     await screen.findByText("Winter full-arch push");
-    expect(screen.queryByText("Sweep into work")).not.toBeInTheDocument();
+    expect(screen.queryByText("Generate all campaign assets")).not.toBeInTheDocument();
   });
 });

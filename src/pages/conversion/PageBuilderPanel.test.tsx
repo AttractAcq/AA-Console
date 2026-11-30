@@ -218,6 +218,7 @@ it("saves the consented form in a page revision before requesting approval", asy
     rows.links = [{ id: "link-1", page_id: "page-1", campaign_id: "campaign-1" }];
     rows.routes = [{ id: "route-1", campaign_id: "campaign-1", route: "paid", paid_platform: "meta", version: 1, plan_fingerprint: "a".repeat(32) }];
     render(<PageBuilderPanel campaignId="campaign-1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Actions" }));
     fireEvent.click(await screen.findByRole("button", { name: "Add lead form to revision" }));
     fireEvent.change(screen.getByLabelText(/Consent wording shown/), { target: { value: "I agree to be contacted." } });
     fireEvent.change(screen.getByLabelText(/Source channel/), { target: { value: "paid_search" } });
