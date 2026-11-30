@@ -61,9 +61,7 @@ Keep the database agent paused until the worker RPC migrations are applied and
 the render host is ready. The setting enables job claiming. A Campaign Factory
 route must still submit the exact approved brief.
 
-Set `LOCAL_VIDEO_PILOT_CAMPAIGN_ID` on the worker that composes Campaign
-Factory sweeps to opt one campaign into local Single video. Use a campaign
-with an already filed and approved Single video brief. An opted-in Single
-without a filed brief blocks rather than starting a paid video pipeline.
-Other parts of a campaign can still request their usual producers, so use
-a Single-only test campaign when measuring zero provider calls.
+Campaign Factory sweeps send Paid and Organic Single, Story and Reel video
+to the local worker. Each video waits for its exact approved storyboard
+brief. Other formats keep their existing producers. Use a video-only test
+campaign when measuring zero provider calls.
