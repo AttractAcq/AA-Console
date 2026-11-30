@@ -208,10 +208,11 @@ describe("the chain a plan implies", () => {
   });
 });
 
-it("routes an opted-in Single video directly from the filed brief to its final asset", () => {
+it.each([["paid", "single"], ["paid", "reel"], ["organic", "reel"], ["organic", "story"]] as const)("routes %s %s through the local renderer", (route, content_format) => {
   const request = {
-    organicCount: 0, paidCount: 1, platform: "instagram", campaignId: "pilot",
-    pieces: [{ route: "paid", platform: "instagram", media_type: "video", content_format: "single" }],
+    organicCount: route === "organic" ? 1 : 0, paidCount: route === "paid" ? 1 : 0,
+    platform: "instagram", campaignId: "campaign",
+    pieces: [{ route, platform: "instagram", media_type: "video", content_format }],
     plannedIdeaIds: ["idea"] as string[], filedBriefs: new Map([["idea", "brief"]]),
   } as const;
   expect(sweepSteps({ ...request, localSingleVideo: true })).toEqual([{
@@ -221,6 +222,7 @@ it("routes an opted-in Single video directly from the filed brief to its final a
   }]);
   expect(sweepSteps(request).map((step) => step.agentKey))
     .toEqual(["creative_build", "video_build", "video_edit"]);
-  expect(() => sweepSteps({ ...request, filedBriefs: new Map(), localSingleVideo: true }))
-    .toThrow("needs an exact filed brief");
+  const unfiled = sweepSteps({ ...request, filedBriefs: new Map(), localSingleVideo: true });
+  expect(unfiled.map((step) => step.agentKey)).toEqual(["brief", "local_video_render"]);
+  expect(unfiled[1]).toMatchObject({ dependencies: ["piece1_brief"], inputFromStepKey: "piece1_brief" });
 });
