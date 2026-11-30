@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "migrationSourceDigest": "755bd2942e2516e21aa009509b84ab227e1b158921261a3a065ea77cc89d3f4f",
-  "generatedTypesSha256": "08c763350825dde636fe1d57065ad388eb74987055d96a843cf5fd388be8c755",
-  "generatedSchemaBodySha256": "306a264bb3a7fd40162959c023894307263118c57239dc56770cfc05251fd8d6",
+  "migrationSourceDigest": "17c4c4e787fe9af6d54678e889fb72496ef0e366312fd1e145d1a0e459dc0e10",
+  "generatedTypesSha256": "5bbcdf4e6d66d983f207390170cf12c245220a57d1d9ac4a4fa117d6cfa6132a",
+  "generatedSchemaBodySha256": "10f2499d1cab92a9bc12f288456f8eb67be2c6f0714618af8e9a072864e9ff7a",
   "localMigrations": [
     {
       "version": "20260903104450",
@@ -5153,8 +5153,8 @@
       "version": "20261124063400",
       "name": "719_local_video_job_intake",
       "filename": "20261124063400_719_local_video_job_intake.sql",
-      "sha256": "f520abc02b714fe644114704092992ce4df6f8ea965a008e2c77a40aec3677ea",
-      "trimmedMd5": "5dbf9262e8a27951089d9b5f733d67ec"
+      "sha256": "7c9509a80e1091cdfbeedb74ddd4876670a4d6d624fa280d7d4899edd9f4800c",
+      "trimmedMd5": "3343fc884e163db2f6e63bfeb2059503"
     },
     {
       "version": "20261124063500",
