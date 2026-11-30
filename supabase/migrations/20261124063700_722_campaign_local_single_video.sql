@@ -18,16 +18,16 @@ begin
     if p_run.kind is distinct from 'campaign_sweep'
       or p_run.input_snapshot->>'local_single_video' is distinct from 'true'
       or p_step.input_table is distinct from 'client_briefs' then
-      raise exception 'Local render requires an enabled campaign Single video step.';
+      raise exception 'Local render requires an enabled campaign video step.';
     end if;
     select * into v_brief from client_briefs
       where id=p_resolved_input and client_id=p_run.client_id for update;
     if not found or v_brief.status is distinct from 'approved'
       or v_brief.media_type is distinct from 'video'
-      or v_brief.content_format is distinct from 'single'
+      or coalesce(v_brief.content_format, '') not in ('single','story','reel')
       or nullif(btrim(v_brief.script),'') is null
       or coalesce(cardinality(v_brief.frame_plan),0)=0 then
-      raise exception 'Approve the exact Single video brief with its storyboard before generating.';
+      raise exception 'Approve the exact video brief with its storyboard before generating.';
     end if;
     v_params := v_params || jsonb_build_object('profile','social',
       'approval_digest',mcp_internal.local_video_brief_digest_v1(v_brief));
@@ -268,7 +268,7 @@ begin
         and o.name=t.storage_path and o.version is not distinct from t.object_version
         and o.updated_at=t.object_updated_at and o.metadata->>'size'=t.file_bytes::text
       where a.client_id=v_run.client_id and a.brief_id=v_step.resolved_input_id
-        and a.media_type='video' and a.content_format='single'
+        and a.media_type='video' and a.content_format=b.content_format
         and a.storage_path=v_run.client_id::text||'/video/approved-briefs/'
           ||b.id::text||'/'||(v_job.params->>'approval_digest')||'/social.mp4'
         and a.render_path=a.storage_path and t.storage_path=a.storage_path
