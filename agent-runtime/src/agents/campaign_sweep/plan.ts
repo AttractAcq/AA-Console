@@ -154,15 +154,14 @@ export function sweepSteps(args: {
       inputParams: productionParams,
     });
 
-    if (args.localSingleVideo && piece.media_type === "video" && piece.content_format === "single") {
-      if (!filedBriefId) throw new Error("The local Single video route needs an exact filed brief.");
+    if (args.localSingleVideo && piece.media_type === "video") {
       steps.push({
         stepKey: `piece${n}_edit`,
         agentKey: "local_video_render",
-        dependencies: [],
+        dependencies: filedBriefId ? [] : [briefKey],
         inputTable: "client_briefs",
-        inputFromStepKey: null,
-        inputId: filedBriefId,
+        inputFromStepKey: filedBriefId ? null : briefKey,
+        inputId: filedBriefId ?? null,
         usesClientAsInput: false,
         inputParams: {},
       });
