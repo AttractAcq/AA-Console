@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { RENDERABLE_STATUSES, scenePlanFromApprovedBrief } from "./approved-brief.mjs";
 import { inspectRender } from "./receipt.mjs";
 import { compileTimeline } from "./timeline.mjs";
+import { compileStoryboard } from "./storyboard.mjs";
 import { storeVerifiedRender } from "./verified-file.mjs";
 
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
@@ -16,6 +17,7 @@ const sha256 = /^[\da-f]{64}$/i;
  */
 export async function runApprovedBriefJob({
   job, bucket, loadApprovedBrief, fileForReview, render, probe = inspectRender,
+  theme = null, images = {},
 }) {
   if (!uuid.test(job.clientId) || !uuid.test(job.briefId) || !sha256.test(job.approvalDigest)
     || !["social", "motion"].includes(job.profile)) {
@@ -29,8 +31,16 @@ export async function runApprovedBriefJob({
     }
     return brief;
   }
-  const storyboard = scenePlanFromApprovedBrief(await currentBrief(), job.profile);
-  const timeline = compileTimeline(storyboard, job.profile);
+  // A brief with a storyboard renders as motion graphics in the client's
+  // theme. An older brief without one keeps the caption renderer.
+  const approved = await currentBrief();
+  const motion = approved.video_storyboard && typeof approved.video_storyboard === "object";
+  const storyboard = motion
+    ? { storyboard: approved.video_storyboard, theme, images }
+    : scenePlanFromApprovedBrief(approved, job.profile);
+  const timeline = motion
+    ? compileStoryboard(approved.video_storyboard, job.profile)
+    : compileTimeline(storyboard, job.profile);
   const key = `${job.clientId}/video/approved-briefs/${job.briefId}/${job.approvalDigest}/${job.profile}.mp4`;
   const dir = await mkdtemp(join(tmpdir(), "aa-approved-video-"));
   try {

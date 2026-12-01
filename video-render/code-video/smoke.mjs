@@ -101,6 +101,45 @@ try {
   assert.equal(renders, 1);
   assert.equal(uploads, 1);
   console.log("Approved Single video: rendered once, verified stored bytes, and reused the MP4 on retry.");
+
+  // A storyboard brief renders as motion graphics: every template, half a
+  // second each, through the real job path with a brand theme.
+  const templates = ["kinetic_type", "headline_support", "big_number", "stat_stack", "checklist", "steps",
+    "problem_list", "compare", "before_after", "phone_screen", "quote", "proof_photo", "split_reveal", "logo_end_card"];
+  const transitions = ["cut", "slide_left", "slide_up", "mask_wipe", "zoom_through", "whip", "fade"];
+  const storyboard = {
+    version: 1, aspect: "9:16", target_seconds: 7,
+    voice: { mode: "voiceover", pace: "brisk" },
+    music: { mood: "confident", energy: "medium", bpm: 112, arc: "steady" },
+    captions: "word_highlight",
+    scenes: templates.map((template, i) => ({
+      purpose: i === 0 ? "hook" : i === templates.length - 1 ? "cta" : "insight",
+      template, transition_in: transitions[i % transitions.length], sfx: "none", seconds: 0.5,
+      headline: template === "quote" ? "They sorted it in a week" : `Scene ${i + 1} headline`,
+      support: "Support line", emphasis: ["headline"], voiceover: "Short voice line here.",
+      items: template === "compare" ? ["Left | Right", "Old | New"] : template === "before_after" ? ["Before", "After"] : ["One", "Two", "Three"],
+      stat_value: "R7,500", stat_label: "once-off", proof_ref: "", visual_note: "",
+    })),
+  };
+  const theme = { css: ":root{--accent:#1f8a70;--band:#10231d;--bg:#f6f3ec}", businessName: "Smoke Test Co", ctaLine: "WhatsApp +27 00 000 0000" };
+  const storyboardJob = { ...job, briefId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" };
+  const storyboardBrief = { ...approvedSingle, id: storyboardJob.briefId, content_format: "reel", video_storyboard: storyboard };
+  let filed;
+  await runApprovedBriefJob({
+    ...ports,
+    job: storyboardJob,
+    theme,
+    images: {},
+    async loadApprovedBrief() { return storyboardBrief; },
+    async fileForReview({ key, receipt }) { filed = { key, receipt }; return filed; },
+  });
+  const motion = join(dir, "storyboard.mp4");
+  await writeFile(motion, objects.get(filed.key));
+  const { streams: motionStreams } = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_streams", "-of", "json", motion], { encoding: "utf8" }));
+  const motionVideo = motionStreams.find((stream) => stream.codec_type === "video");
+  assert.deepEqual([motionVideo.codec_name, motionVideo.width, motionVideo.height, Number(motionVideo.nb_frames)],
+    ["h264", 1080, 1920, templates.length * 15]);
+  console.log(`Storyboard reel: ${templates.length} templates rendered as motion graphics, ${motionVideo.nb_frames} frames.`);
 } finally {
   await rm(dir, { recursive: true, force: true });
 }
