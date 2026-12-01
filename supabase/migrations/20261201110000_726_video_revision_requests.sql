@@ -137,6 +137,7 @@ begin
   end if;
   return new;
 end $$;
+revoke all on function mcp_internal.close_video_revision_v1() from public,anon,authenticated,service_role;
 create trigger close_video_revision_on_render_v1
   after insert on public.client_media_assets
   for each row when (new.edit_plan->>'renderer' = 'local-html-ffmpeg')
