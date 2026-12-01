@@ -37,6 +37,8 @@ export async function requireDirectModelAccess(db: SupabaseClient, clientId: str
 
 function rates(model: string) {
   if (model === "claude-opus-5") return { input: 5, output: 25, write5m: 6.25, write1h: 10, read: 0.5 };
+  // Claude Opus 5.5 list price (Dec 2026): $4 / $20 per MTok, cache writes 1.25x (5m) and 2x (1h), reads $0.20.
+  if (model === "claude-opus-5-5") return { input: 4, output: 20, write5m: 5, write1h: 8, read: 0.2 };
   if (model === researchModel) return { input: 3, output: 15, write5m: 3.75, write1h: 6, read: 0.3 };
   throw new HardBudgetHold("Provider model has no reviewed hard-budget bound.");
 }

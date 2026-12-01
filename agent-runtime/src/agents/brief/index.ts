@@ -25,6 +25,7 @@ import { loadUsableProof, loadSelectedBriefProof, renderProof, proofIdForRef } f
 import { completeMissingFinalReelCaption, reelBriefProblem, reelCopyProblem, reelPlannerNote } from "./shots.js";
 import { brandConceptBlock, loadBrandProfile } from "../creative_build/brand.js";
 import { loadCampaignBriefContext } from "./campaign-context.js";
+import { runStoryboardBrief } from "./storyboard-brief.js";
 
 export async function runBriefJob(
   sb: SupabaseClient,
@@ -192,8 +193,44 @@ export async function runBriefJob(
     || (contentFormat === "single" && job.params?.campaign_video_single === true)) ? "reel" : contentFormat;
   const reelProblem = reelBriefProblem(briefFormat, idea.media_type);
   if (reelProblem) return { ok: false, retryable: false, failureMessage: reelProblem };
-  const visualBrand = idea.media_type === "image" || briefFormat === "reel"
+  const visualBrand = idea.media_type === "image" || idea.media_type === "video"
     ? await loadBrandProfile(sb, job.client_id) : null;
+
+  // Every video is now made by the local video worker from a motion-graphics
+  // storyboard. The AI-footage shot list below is no longer written for video.
+  if (idea.media_type === "video") {
+    const contextPrompt = `THE IDEA
+Title: ${idea.title}
+Core idea: ${idea.body ?? ""}
+${idea.source_question ? `Answers this buyer question: ${idea.source_question}` : ""}
+${idea.strategic_reason ? `Why it matters: ${idea.strategic_reason}` : ""}
+${idea.content_territory ? `Content territory: ${idea.content_territory}` : ""}
+${campaignContext.text ? `\n${campaignContext.text}\n` : ""}
+${pillarContext ? `\n${pillarContext}\n` : ""}
+BRAND STRATEGY — hold this point of view, respect what it says to avoid
+${strategy || "(none on file)"}
+${visualBrand?.mood ? `\nBRAND MOOD — let it set the pace, music and transitions\n${visualBrand.mood}\n` : ""}
+BUYER LANGUAGE, OBJECTIONS AND FEARS — speak to these, in their words
+${voice || "(none on file)"}
+
+PROOF CLEARED FOR USE — the only proof this video may reference, cited by its reference
+${proof}
+
+${identityWriterBlock(identity)}`;
+    return runStoryboardBrief({
+      sb, runtime, agent, job, deadlineAt,
+      idea: { id: idea.id, title: idea.title, body: idea.body, content_format: contentFormat,
+        target_platform: idea.target_platform },
+      contextPrompt,
+      usableProof: usable,
+      pinnedProofId,
+      brandNeverDo: visualBrand?.never_do ?? null,
+      selectionGate,
+      persistedBriefId,
+      handOff,
+      slotPlatform: slot?.platform ?? null,
+    });
+  }
 
   const submitTool = briefSubmitTool(
     idea.media_type,

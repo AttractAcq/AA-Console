@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "migrationSourceDigest": "5a2c1ffca5c4fb02702204449773096265b94cf95dba9723edb55a853a615e01",
-  "generatedTypesSha256": "108239295a1c9ef869ec34d1e5718df645537eff712516239f8fafc8517b2a3b",
-  "generatedSchemaBodySha256": "07e8f642f394f7a66de8828e01069d9414c17e320e8acb70f0107039fdccf2c6",
+  "migrationSourceDigest": "c568fd9181c3cf0049b775933de4800489f34644d80181106104c5fe655a042b",
+  "generatedTypesSha256": "b010b4af491c2870f641f02ccede57d8337e258be21305d71a70a8547923abae",
+  "generatedSchemaBodySha256": "19bddcb8ff110efa535b16f11e4b893f6e01444633f978010e9b5c7d8c3ed5e2",
   "localMigrations": [
     {
       "version": "20260903104450",
@@ -5190,6 +5190,13 @@
       "filename": "20261201090000_724_local_video_any_video_brief.sql",
       "sha256": "aafe7d357f2072b5fae8589210f726969394ab17f16d93264e96795bfd010664",
       "trimmedMd5": "d9a33df6d4d3ea4adbb2d7f61617b4fd"
+    },
+    {
+      "version": "20261201100000",
+      "name": "725_video_storyboard",
+      "filename": "20261201100000_725_video_storyboard.sql",
+      "sha256": "e27d9a3b11635b32bc0998190c8591a9a36b0c8e7677aa7d16a04d0b45b74f69",
+      "trimmedMd5": "42fa315fa77c152edacb8115aebca6d4"
     }
   ],
   "historySql": "select version,name,\n  coalesce(cardinality(statements),0)::integer as statement_count,\n  md5(array_to_string(statements,chr(10))) as stored_sql_md5,\n  case when cardinality(statements)=1 then md5(rtrim(statements[1],' ' || chr(10) || chr(13) || chr(9))) else null end as single_statement_trimmed_md5\n  from supabase_migrations.schema_migrations order by version",
