@@ -15,6 +15,7 @@ import { loadUsableProof } from "../agents/proof.js";
 import { loadProofImages } from "../agents/landing_page/acq/proof-images.js";
 import { readEmbeddedSpec } from "../agents/landing_page/acq/render.js";
 import { HOUSE_THEME, resolveTheme, themeVariables, type ThemeSpec } from "../agents/landing_page/acq/theme.js";
+import { isVoiceId, type VoiceId } from "./voices.js";
 
 export interface VideoTheme {
   /** @font-face rules and :root custom properties for the scene stage. */
@@ -55,7 +56,7 @@ export async function loadVideoRenderContext(
   sb: SupabaseClient,
   clientId: string,
   briefId: string,
-): Promise<{ theme: VideoTheme; images: Record<string, string> }> {
+): Promise<{ theme: VideoTheme; images: Record<string, string>; voice: VoiceId | null }> {
   const [{ data: brief }, { data: client }, brand, { data: pages }] = await Promise.all([
     sb.from("client_briefs").select("video_storyboard").eq("id", briefId).eq("client_id", clientId).maybeSingle(),
     sb.from("clients").select("name").eq("id", clientId).maybeSingle(),
@@ -79,5 +80,9 @@ export async function loadVideoRenderContext(
     images = Object.fromEntries(Object.values(loaded).map((image) => [image.ref, image.src]));
   }
 
-  return { theme: videoThemeFor(brand, choice, identity), images };
+  // The client's default narrator, when the brand profile names one from the
+  // library. A storyboard can still choose another for one video.
+  const { data: profile } = await sb.from("client_brand_profiles").select("narrator_voice_id").eq("client_id", clientId).maybeSingle();
+  const voice = isVoiceId(profile?.narrator_voice_id) ? profile.narrator_voice_id : null;
+  return { theme: videoThemeFor(brand, choice, identity), images, voice };
 }

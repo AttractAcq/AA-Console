@@ -23,7 +23,7 @@ export const CAMERA_ROLL: Storyboard = {
   version: 1,
   aspect: "9:16",
   target_seconds: 22,
-  voice: { mode: "voiceover", pace: "brisk" },
+  voice: { mode: "voiceover", pace: "brisk", voice_id: "" },
   music: { mood: "confident", energy: "medium", bpm: 112, arc: "drop_at_cta" },
   captions: "word_highlight",
   scenes: [

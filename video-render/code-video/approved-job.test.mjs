@@ -68,11 +68,22 @@ test("renders a storyboard brief as motion graphics with the client's theme", as
       { purpose: "cta", template: "logo_end_card", seconds: 2, headline: "Book a call.", voiceover: "" }] };
   ports.loadApprovedBrief = async () => ({ ...brief, video_storyboard: storyboard });
   let sentPlan;
+  let sentAudio;
   const render = ports.render;
-  ports.render = async (args) => { sentPlan = JSON.parse(await (await import("node:fs/promises")).readFile(args.plan, "utf8")); return render(args); };
+  ports.render = async (args) => {
+    const fs = await import("node:fs/promises");
+    sentPlan = JSON.parse(await fs.readFile(args.plan, "utf8"));
+    sentAudio = (await fs.readFile(args.audio)).subarray(0, 4).toString("ascii");
+    return render(args);
+  };
   const theme = { css: ":root{--accent:#123456}", businessName: "Test Co", ctaLine: null };
-  await runApprovedBriefJob({ ...ports, theme, images: { "PRF-1": "data:image/webp;base64,AAAA" } });
-  assert.deepEqual(sentPlan.storyboard, storyboard);
+  // A fake voice: half a second of tone per call.
+  const speak = async () => ({ audio: Float32Array.from({ length: 12_000 }, (_, i) => Math.sin(i / 10) * 0.5), sampling_rate: 24_000 });
+  await runApprovedBriefJob({ ...ports, theme, images: { "PRF-1": "data:image/webp;base64,AAAA" }, speak, voice: "bm_george" });
+  // The worker renders the storyboard as timed by its narration, with a soundtrack.
+  assert.equal(sentPlan.storyboard.scenes[0].headline, "Hook");
+  assert.ok(sentPlan.storyboard.scenes[0].words.length === 3);
+  assert.equal(sentAudio, "RIFF");
   assert.deepEqual(sentPlan.theme, theme);
   assert.equal(sentPlan.images["PRF-1"], "data:image/webp;base64,AAAA");
   assert.deepEqual(calls, ["render", "upload", "file"]);

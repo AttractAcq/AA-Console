@@ -16,11 +16,17 @@ RUN apt-get update \
 
 WORKDIR /app/video-render/code-video
 COPY video-render/code-video/package.json video-render/code-video/package-lock.json ./
-RUN npm ci --omit=dev --no-audit --no-fund \
+# Kokoro runs on the CPU. onnxruntime-node otherwise tries to fetch CUDA
+# binaries on Linux x64, and that download 404s.
+RUN ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci --omit=dev --no-audit --no-fund \
     && npx playwright install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/*
 COPY video-render/code-video/*.mjs ./
 COPY video-render/code-video/fixtures ./fixtures
+# Bake the narrator model (Kokoro-82M, Apache-2.0) into the image so a render
+# never waits on, or depends on, a download.
+RUN node --input-type=module -e 'const m = await import("./narrate.mjs"); await m.loadKokoro();' \
+    && chmod -R a+rX node_modules/@huggingface/transformers/.cache
 
 WORKDIR /app
 COPY --from=build /app/package.json ./

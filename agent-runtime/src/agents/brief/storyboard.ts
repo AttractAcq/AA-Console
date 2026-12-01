@@ -21,6 +21,7 @@
 
 import { claimedFigures } from "../landing_page/acq/spec.js";
 import type { ProofRecord } from "../proof.js";
+import { VOICE_IDS } from "../../video/voices.js";
 
 export const STORYBOARD_VERSION = 1 as const;
 
@@ -86,7 +87,7 @@ export interface Storyboard {
   version: typeof STORYBOARD_VERSION;
   aspect: (typeof ASPECTS)[number];
   target_seconds: number;
-  voice: { mode: "voiceover" | "captions_only"; pace: "calm" | "natural" | "brisk" };
+  voice: { mode: "voiceover" | "captions_only"; pace: "calm" | "natural" | "brisk"; voice_id: string };
   music: {
     mood: (typeof MUSIC_MOODS)[number];
     energy: "low" | "medium" | "high";
@@ -120,6 +121,7 @@ export const STORYBOARD_SCHEMA = obj(
     voice: obj({
       mode: en(["voiceover", "captions_only"], "voiceover: a narrator reads each scene's line. captions_only: no voice; the words on screen carry it."),
       pace: en(["calm", "natural", "brisk"], "Reading pace. Brisk suits hooks and short social; calm suits care, finance, premium."),
+      voice_id: en([...VOICE_IDS, ""], "The narrator, from the voice library. Empty string for the client's default voice."),
     }),
     music: obj({
       mood: en(MUSIC_MOODS, "The bed's mood."),
@@ -315,7 +317,7 @@ export function storyboardMarkdown(sb: Storyboard): string {
   const total = sb.scenes.reduce((n, s) => n + s.seconds, 0);
   const head = [
     `**${sb.aspect} · about ${Math.round(total)}s · ${sb.scenes.length} scenes**`,
-    `Voice: ${sb.voice.mode === "voiceover" ? `voiceover, ${sb.voice.pace} pace` : "none, captions carry it"} · Music: ${sb.music.mood}, ${sb.music.energy} energy, ${sb.music.bpm} bpm, ${sb.music.arc.replaceAll("_", " ")} · Captions: ${sb.captions.replaceAll("_", " ")}`,
+    `Voice: ${sb.voice.mode === "voiceover" ? `voiceover, ${sb.voice.pace} pace, ${sb.voice.voice_id || "client default voice"}` : "none, captions carry it"} · Music: ${sb.music.mood}, ${sb.music.energy} energy, ${sb.music.bpm} bpm, ${sb.music.arc.replaceAll("_", " ")} · Captions: ${sb.captions.replaceAll("_", " ")}`,
   ].join("\n\n");
   const rows = sb.scenes.map((s, i) => {
     const lines = [

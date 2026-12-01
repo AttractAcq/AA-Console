@@ -42,7 +42,9 @@ async function* capture(page, timeline) {
 async function encode(page, timeline, output, audio, signal) {
   const args = ["-hide_banner", "-loglevel", "error", "-f", "image2pipe", "-framerate",
     String(timeline.fps), "-c:v", "mjpeg", "-i", "pipe:0"];
-  if (audio) args.push("-protocol_whitelist", "file,pipe", "-i", audio, "-map", "0:v:0", "-map", "1:a:0", "-af", "apad",
+  if (audio) args.push("-protocol_whitelist", "file,pipe", "-i", audio, "-map", "0:v:0", "-map", "1:a:0",
+    // Social platforms play at about -14 LUFS; -1 dBTP leaves room for their re-encode.
+    "-af", "loudnorm=I=-14:TP=-1:LRA=11,apad",
     "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest");
   args.push("-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p",
     "-movflags", "+faststart", output);

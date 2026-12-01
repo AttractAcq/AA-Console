@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -137,9 +137,16 @@ try {
   await writeFile(motion, objects.get(filed.key));
   const { streams: motionStreams } = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_streams", "-of", "json", motion], { encoding: "utf8" }));
   const motionVideo = motionStreams.find((stream) => stream.codec_type === "video");
-  assert.deepEqual([motionVideo.codec_name, motionVideo.width, motionVideo.height, Number(motionVideo.nb_frames)],
-    ["h264", 1080, 1920, templates.length * 15]);
-  console.log(`Storyboard reel: ${templates.length} templates rendered as motion graphics, ${motionVideo.nb_frames} frames.`);
+  const motionAudio = motionStreams.find((stream) => stream.codec_type === "audio");
+  assert.deepEqual([motionVideo.codec_name, motionVideo.width, motionVideo.height], ["h264", 1080, 1920]);
+  // Narration lengthens a scene to fit its line, never shortens it.
+  assert.ok(Number(motionVideo.nb_frames) >= templates.length * 15);
+  assert.equal(motionAudio?.codec_name, "aac");
+  // The soundtrack is normalised to about -14 LUFS for social playback.
+  const meter = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", motion, "-af", "ebur128", "-f", "null", "-"], { encoding: "utf8" });
+  const integrated = Number(/I:\s+(-?[\d.]+) LUFS\s*\n\s*Threshold/.exec(meter.stderr)?.[1]);
+  assert.ok(Math.abs(integrated + 14) <= 1.5, `integrated loudness ${integrated} LUFS`);
+  console.log(`Storyboard reel: ${templates.length} templates, narrated and scored, ${motionVideo.nb_frames} frames with AAC audio.`);
 } finally {
   await rm(dir, { recursive: true, force: true });
 }

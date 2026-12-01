@@ -73,6 +73,28 @@ CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
 `agent-runtime/scripts/export-video-theme.ts` writes theme files for the
 page-builder fixture brands.
 
+## Soundtrack: voice, music and sound effects
+
+A storyboard renders with a soundtrack, all made on the worker with no
+per-video provider cost:
+
+- **Voice** (`narrate.mjs`, `voices.mjs`): Kokoro-82M (Apache-2.0) through
+  `kokoro-js` on the CPU. Eleven curated US and UK voices; the storyboard's
+  `voice.voice_id`, else the client's `narrator_voice_id`, else `af_heart`.
+  Lines are spoken phrase by phrase; word timings come from the audio (silence
+  trimmed, boundaries snapped to pauses) and drive the captions. Each scene is
+  lengthened if its line needs more time. `node audition.mjs DIR` speaks one
+  line in every voice.
+- **Music** (`music.mjs`): beds generated in code from the storyboard's mood
+  (eight chord progressions), energy (pads; plus bass and hats; plus snare),
+  tempo and arc (steady, build, drop out under the CTA), with kick-driven pumping.
+- **Sound effects** (`sfx.mjs`): whoosh, swoosh up, pop, click, tick, riser,
+  impact and ding, synthesised and placed on each scene's entrance.
+- **Mix** (`soundtrack.mjs`): the bed ducks under the voice; the encoder's
+  `loudnorm` pass sets about -14 LUFS with a -1 dBTP ceiling.
+
+The Railway image bakes the Kokoro model in at build time.
+
 ## Run queued Console jobs
 
 On the render host, install this package's dependencies, Chromium, FFmpeg and
