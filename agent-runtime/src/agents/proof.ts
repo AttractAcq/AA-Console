@@ -27,6 +27,10 @@ export interface ProofRecord {
   source: string | null;
   captured_on: string | null;
   permission_basis?: string | null;
+  /** Present on proof that carries a file (usable_proof returns the whole row). */
+  storage_path?: string | null;
+  media_type?: "image" | "text" | "video" | null;
+  capture_file_mime?: string | null;
 }
 
 /** Resolve a reference the model chose back to the record it names. */

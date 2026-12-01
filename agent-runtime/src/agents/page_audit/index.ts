@@ -19,6 +19,7 @@ import { ProviderError, runAgentLoop } from "../../tools/anthropic.js";
 import { loadUpstreamRecords, renderContext, renderUpstream } from "../shared.js";
 import type { BusinessContext } from "../shared.js";
 import { loadPagePackage, renderPackage } from "../landing_page/aggregate.js";
+import { extractSpec, shrinkEmbeddedFonts } from "../landing_page/acq/render.js";
 import {
   ALL_CATEGORIES,
   auditSummary,
@@ -149,6 +150,16 @@ ABSOLUTE RULES
 - Only reference proof you were actually given as cleared. If the page cites something you were not given, that is itself a finding.
 - An empty findings list is a valid answer. Do not invent problems to look thorough.`;
 
+  // A page built by the house template is audited as its words. Its markup and
+  // embedded fonts are fixed code, not something a finding could change, and
+  // they would cost tens of thousands of tokens to read.
+  const spec = extractSpec(page.html as string);
+  const pageBlock = spec
+    ? `THE PAGE AS IT STANDS (revision ${revision}) — the words, as a page spec. The visual design is a fixed house template (acquisition.com style) and is not in scope: report on the words, the section choices and their order, never on colours, fonts or styling. The CTA button is repeated by the template in the hero, after the offer, after the guarantee and at the close.
+${JSON.stringify(spec, null, 2)}`
+    : `THE PAGE AS IT STANDS (revision ${revision})
+${shrinkEmbeddedFonts(page.html as string).html}`;
+
   const prompt = `Audit this ${clientName} page.
 
 WHAT THE PAGE IS FOR — the operator's brief
@@ -160,10 +171,9 @@ ${renderContext(context as BusinessContext | null)}
 OFFER STRATEGY AND ICP
 ${renderUpstream(records)}
 
-${renderPackage(pkg, null)}
+${renderPackage(pkg, null, { writerOnly: Boolean(spec) })}
 
-THE PAGE AS IT STANDS (revision ${revision})
-${page.html}
+${pageBlock}
 
 Call ${submitTool.name} once when you are done.`;
 

@@ -80,10 +80,31 @@ export function brandPageBlock(brand: BrandProfile | null, customCss: string | n
     .join("\n");
 }
 
-/** The whole package as prompt text, in the order a builder needs it. */
-export function renderPackage(pkg: PagePackage, customCss: string | null): string {
+/**
+ * The brand as a WRITER needs it, for agents that supply words to the fixed
+ * page template (acq/render.ts). Colours and fonts are the template's job, so
+ * they are not offered — a hex value in the prompt only invites the model to
+ * argue with the design. Mood and the never-do list still shape the words.
+ */
+export function brandWriterBlock(brand: BrandProfile | null): string {
+  if (!brand || (!brand.mood && !brand.never_do)) return "BRAND — no voice notes on file.";
   return [
-    brandPageBlock(pkg.brand, customCss),
+    "BRAND — what shapes the words (the visual design is fixed and not yours to choose)",
+    brand.mood ? `- Mood: ${brand.mood}` : "",
+    brand.never_do ? `- Never, for this brand: ${brand.never_do}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** The whole package as prompt text, in the order a builder needs it. */
+export function renderPackage(
+  pkg: PagePackage,
+  customCss: string | null,
+  options: { writerOnly?: boolean } = {},
+): string {
+  return [
+    options.writerOnly ? brandWriterBlock(pkg.brand) : brandPageBlock(pkg.brand, customCss),
     "",
     identityWriterBlock(pkg.identity),
     "",
