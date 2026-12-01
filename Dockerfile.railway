@@ -1,0 +1,35 @@
+FROM node:22-bookworm-slim AS build
+WORKDIR /app
+COPY agent-runtime/package.json agent-runtime/package-lock.json agent-runtime/tsconfig.json agent-runtime/tsconfig.build.json ./
+RUN npm ci --no-audit --no-fund
+COPY agent-runtime/src ./src
+RUN npm run build && npm prune --omit=dev
+
+FROM node:22-bookworm-slim AS runtime
+ENV NODE_ENV=production \
+    PLAYWRIGHT_BROWSERS_PATH=/opt/playwright \
+    LOCAL_VIDEO_WORKER_PATH=/app/video-render/code-video/supabase-job.mjs
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg fontconfig fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app/video-render/code-video
+COPY video-render/code-video/package.json video-render/code-video/package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund \
+    && npx playwright install --with-deps chromium \
+    && rm -rf /var/lib/apt/lists/*
+COPY video-render/code-video/*.mjs ./
+
+WORKDIR /app
+COPY --from=build /app/package.json ./
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+
+EXPOSE 8787
+USER node
+RUN node --input-type=module -e 'await import(process.env.LOCAL_VIDEO_WORKER_PATH)' \
+    && cd /app/video-render/code-video \
+    && npm test \
+    && node smoke.mjs
+CMD ["node", "dist/server.js"]
