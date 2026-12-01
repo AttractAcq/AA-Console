@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "migrationSourceDigest": "c568fd9181c3cf0049b775933de4800489f34644d80181106104c5fe655a042b",
-  "generatedTypesSha256": "b010b4af491c2870f641f02ccede57d8337e258be21305d71a70a8547923abae",
-  "generatedSchemaBodySha256": "19bddcb8ff110efa535b16f11e4b893f6e01444633f978010e9b5c7d8c3ed5e2",
+  "generatedTypesSha256": "5c04df84fe4db63593ab058f9bb1ff751d41818ff5969dadb6a002f6a3436bb9",
+  "generatedSchemaBodySha256": "30ef97640cb8e1eba6b8d865b55eb4bd8db50e2e07160e06d88bf27ef104aa9f",
   "localMigrations": [
     {
       "version": "20260903104450",

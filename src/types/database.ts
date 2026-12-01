@@ -49979,6 +49979,7 @@ export type Database = {
           target_platform: Database["public"]["Enums"]["post_platform"] | null
           title: string
           updated_at: string
+          video_storyboard: Json | null
           visual_direction: string | null
         }
         SetofOptions: {
