@@ -381,15 +381,12 @@ it("opens the idea editor from either dialog and saves only the campaign idea", 
   expect(filters).toHaveBeenCalledWith("client_ideas", "updated_at", idea.updated_at);
 });
 
-it("routes the Organic Generate action for an approved reel into its local video workspace", async () => {
+it("routes the Organic Generate action for an approved reel to the local render worker", async () => {
   briefRows = [{ ...brief, media_type: "video", content_format: "reel", status: "approved" }];
   show({ route: "organic", routePositions: [1], layout: "v2" });
   fireEvent.click(await screen.findByRole("button", { name: "Actions" }));
   fireEvent.click(screen.getByRole("button", { name: "Generate" }));
-  expect(screen.getByRole("region", { name: "Campaign code video workspace" })).toBeInTheDocument();
-  expect(videoWorkspace).toHaveBeenCalledWith({ campaignBinding: {
-    briefId: "brief-1", campaignId: "campaign-1", route: "organic",
-  } });
+  await waitFor(() => expect(rpc).toHaveBeenCalledWith("request_campaign_local_video_v1", expect.objectContaining({ p_brief_id: "brief-1", p_campaign_id: "campaign-1" })));
 });
 
 it("approves the exact Organic video brief before opening local generation", async () => {
@@ -402,5 +399,5 @@ it("approves the exact Organic video brief before opening local generation", asy
   expect(update).toHaveBeenCalledWith({ status: "approved" });
   expect(rpc).not.toHaveBeenCalledWith("build_brief_with_ai", expect.anything());
   fireEvent.click(generate);
-  expect(screen.getByRole("region", { name: "Campaign code video workspace" })).toBeInTheDocument();
+  await waitFor(() => expect(rpc).toHaveBeenCalledWith("request_campaign_local_video_v1", expect.objectContaining({ p_brief_id: "brief-1" })));
 });

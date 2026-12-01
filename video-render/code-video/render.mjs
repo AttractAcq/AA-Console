@@ -4,8 +4,10 @@ import { basename, dirname, extname, join, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
+import { scenePlanFromApprovedBrief } from "./approved-brief.mjs";
 import { compileTimeline } from "./timeline.mjs";
 import { markup, mountStage } from "./stage.mjs";
+import { inspectRender } from "./receipt.mjs";
 
 const types = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp" };
 const maxAssetBytes = 16 * 1024 * 1024;
@@ -35,14 +37,14 @@ async function* capture(page, timeline) {
   }
 }
 
-async function encode(page, timeline, output, audio) {
+async function encode(page, timeline, output, audio, signal) {
   const args = ["-hide_banner", "-loglevel", "error", "-f", "image2pipe", "-framerate",
     String(timeline.fps), "-c:v", "mjpeg", "-i", "pipe:0"];
   if (audio) args.push("-protocol_whitelist", "file,pipe", "-i", audio, "-map", "0:v:0", "-map", "1:a:0", "-af", "apad",
     "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest");
   args.push("-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p",
     "-movflags", "+faststart", output);
-  const ffmpeg = spawn(process.env.FFMPEG_PATH ?? "ffmpeg", args, { stdio: ["pipe", "ignore", "inherit"] });
+  const ffmpeg = spawn(process.env.FFMPEG_PATH ?? "ffmpeg", args, { stdio: ["pipe", "ignore", "inherit"], signal });
   const done = new Promise((accept, reject) => {
     ffmpeg.once("error", reject);
     ffmpeg.once("close", (code) => code === 0 ? accept() : reject(new Error(`FFmpeg exited with code ${code}.`)));
@@ -56,15 +58,23 @@ async function encode(page, timeline, output, audio) {
   }
 }
 
-export async function renderVideo({ plan, profile, output, audio }) {
-  const timeline = compileTimeline(JSON.parse(await readFile(plan, "utf8")), profile);
+export async function renderVideo({ plan, profile, output, audio, signal }) {
+  signal?.throwIfAborted();
+  const input = JSON.parse(await readFile(plan, "utf8"));
+  const scenes = input.approved_brief
+    ? scenePlanFromApprovedBrief(input.approved_brief, profile, input.stills)
+    : input;
+  const timeline = compileTimeline(scenes, profile);
   const assets = await loadAssets(timeline, dirname(resolve(plan)));
   const destination = resolve(output);
   if (extname(destination) !== ".mp4") throw new Error("Output must use the .mp4 extension.");
   const temporary = await mkdtemp(join(dirname(destination), ".code-video-"));
   let browser;
+  const stopBrowser = () => { void browser?.close().catch(() => {}); };
   try {
     browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+    signal?.addEventListener("abort", stopBrowser, { once: true });
+    signal?.throwIfAborted();
     const page = await browser.newPage({
       viewport: { width: timeline.width, height: timeline.height },
       deviceScaleFactor: 1,
@@ -74,10 +84,13 @@ export async function renderVideo({ plan, profile, output, audio }) {
     await page.setContent(markup);
     await page.evaluate(mountStage, { timeline, assets });
     const candidate = join(temporary, basename(destination));
-    await encode(page, timeline, candidate, audio ? resolve(audio) : null);
+    await encode(page, timeline, candidate, audio ? resolve(audio) : null, signal);
+    const receipt = await inspectRender(candidate, timeline, Boolean(audio));
+    signal?.throwIfAborted();
     await link(candidate, destination);
-    return timeline;
+    return { ...timeline, receipt };
   } finally {
+    signal?.removeEventListener("abort", stopBrowser);
     try {
       await browser?.close();
     } finally {
@@ -90,5 +103,5 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const [plan, profile, output, audio] = process.argv.slice(2);
   if (!plan || !profile || !output) throw new Error("Usage: node render.mjs PLAN.json social|motion OUTPUT.mp4 [MIXED_AUDIO]");
   const result = await renderVideo({ plan, profile, output, audio });
-  console.log(`Rendered ${result.width} × ${result.height} at ${result.fps} fps (${result.totalFrames} frames).`);
+  console.log(JSON.stringify(result.receipt));
 }

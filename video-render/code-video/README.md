@@ -19,7 +19,9 @@ npm run render -- scenes.json motion output.mp4
 npm run render -- scenes.json social reel.mp4 narration.wav
 ```
 
-The optional audio input is an existing mixed track. FFmpeg trims or pads it to the video length. The output path must be new.
+The optional audio input is an existing mixed track. FFmpeg trims or pads it to the video length. The output path must be new. FFprobe checks the encoded streams before the file
+is placed at that path. The CLI prints a JSON receipt with the file digest,
+byte count, dimensions, frame rate and frame count for downstream filing.
 
 ```json
 {
@@ -38,4 +40,28 @@ The optional audio input is an existing mixed track. FFmpeg trims or pads it to 
 
 Times are seconds relative to each scene. Image coordinates are fractions of the original image. Place PNG, JPEG or WebP files beside the plan. Omit the asset, camera and highlights for a title-only scene. The browser stage receives scene data and verified local image paths as image payloads, and renders with external requests blocked.
 
+The render CLI also accepts a JSON object with `approved_brief` and optional
+`stills` keyed by one-based shot position. The brief uses the Console fields
+`status`, `media_type`, `content_format`, `script`, `frame_plan`, and
+`call_to_action`. Load it through the caller’s exact approval and client
+checks before rendering. The adapter retains the approved shot order, timings,
+captions and CTA.
+
 This package is the rendering layer. Console brief intake, per-scene narration, stored render receipts, and comment-driven revision jobs are subsequent integrations.
+
+## Run queued Console jobs
+
+On the render host, install this package's dependencies, Chromium, FFmpeg and
+FFprobe. Start the agent runtime with `LOCAL_VIDEO_WORKER_PATH` set to the
+absolute path of this checkout's `video-render/code-video/supabase-job.mjs`.
+The agent runtime includes `local_video_render` in its claim list when this
+setting is present. Set it only on a host with the renderer installed.
+
+Keep the database agent paused until the worker RPC migrations are applied and
+the render host is ready. The setting enables job claiming. A Campaign Factory
+route must still submit the exact approved brief.
+
+Campaign Factory sweeps send Paid and Organic Single, Story and Reel video
+to the local worker. Each video waits for its exact approved storyboard
+brief. Other formats keep their existing producers. Use a video-only test
+campaign when measuring zero provider calls.

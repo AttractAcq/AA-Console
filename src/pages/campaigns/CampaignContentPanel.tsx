@@ -284,7 +284,13 @@ export function CampaignContentPanel({ clientId, campaignId, contentCount, built
   const openLocalVideo = (brief: Brief) => {
     setOpenAssetActions(null);
     setIdeaDetailId(null);
-    setLocalVideoBrief(brief);
+    if (brief.status !== "approved") {
+      setLocalVideoBrief(brief);
+      return;
+    }
+    void act(() => supabase.rpc("request_campaign_local_video_v1", {
+      p_campaign_id: campaignId, p_brief_id: brief.id, p_expected_updated_at: brief.updated_at,
+    }), "Local render queued. The MP4 will appear here for review.", { id: brief.id, action: "approve" });
   };
 
   const approveVideoBrief = (brief: Brief) => {

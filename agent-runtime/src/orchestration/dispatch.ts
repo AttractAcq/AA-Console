@@ -6,6 +6,8 @@
 // `running` forever. In the v5 runtime that distinction is why no job ever
 // wedged.
 
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RuntimeConfig } from "../config.js";
 import type { AgentRow } from "./registry.js";
@@ -244,12 +246,22 @@ const RUNNERS: Record<string, JobRunner> = {
   // outcome until that product decision is made.
 };
 
+const localVideoWorkerPath = process.env.LOCAL_VIDEO_WORKER_PATH?.trim();
+
+const runLocalVideoJob: JobRunner = async (sb, _config, _agent, job, deadlineAt) => {
+  if (!localVideoWorkerPath) throw new Error("Local video worker is unavailable.");
+  const { runSupabaseLocalVideoJob } = await import(pathToFileURL(resolve(localVideoWorkerPath)).href);
+  const signal = AbortSignal.timeout(Math.max(1, deadlineAt - Date.now()));
+  await runSupabaseLocalVideoJob(sb, job, { signal });
+  return { ok: true, retryable: false, usage: { inputTokens: 0, outputTokens: 0, costUsd: 0 } };
+};
+
 export function hasRunner(agentKey: string): boolean {
-  return agentKey in RUNNERS;
+  return agentKey === "local_video_render" ? Boolean(localVideoWorkerPath) : agentKey in RUNNERS;
 }
 
 export function registeredAgentKeys(): string[] {
-  return Object.keys(RUNNERS);
+  return localVideoWorkerPath ? [...Object.keys(RUNNERS), "local_video_render"] : Object.keys(RUNNERS);
 }
 
 export async function dispatchJob(
@@ -258,7 +270,9 @@ export async function dispatchJob(
   agent: AgentRow,
   job: AgentJobRow,
 ): Promise<JobResult> {
-  const runner = RUNNERS[job.agent_key];
+  const runner = job.agent_key === "local_video_render" && localVideoWorkerPath
+    ? runLocalVideoJob
+    : RUNNERS[job.agent_key];
   if (!runner) {
     throw new Error(`No runtime implementation for agent_key "${job.agent_key}" (job ${job.id}).`);
   }

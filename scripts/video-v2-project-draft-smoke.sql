@@ -35,6 +35,23 @@ insert into public.client_briefs(id,client_id,title,media_type,status)
 values ('faaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   'f9999999-9999-4999-8999-999999999999',
   'Other client video brief','video','approved');
+-- A single-video placement carries an ordered shot plan. Static singles do not.
+insert into public.client_briefs(client_id,title,media_type,content_format,status,frame_count,frame_plan)
+values ('f8888888-8888-4888-8888-888888888888','Single video storyboard','video','single',
+  'draft',2,array['{"duration_sec":3}','{"duration_sec":4}']);
+do $$
+declare failed_constraint text;
+begin
+  begin
+    insert into public.client_briefs(client_id,title,media_type,content_format,status,frame_count,frame_plan)
+    values ('f8888888-8888-4888-8888-888888888888','Invalid static storyboard','image','single',
+      'draft',2,array['First','Second']);
+    raise exception 'A static single accepted a multi-frame brief';
+  exception when check_violation then
+    get stacked diagnostics failed_constraint = CONSTRAINT_NAME;
+    if failed_constraint <> 'client_briefs_frames_need_a_framed_format' then raise; end if;
+  end;
+end $$;
 insert into public.client_campaigns(id,client_id,name,brief,
   acquisition_mode,runs_organic)
 values ('fbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',

@@ -16,6 +16,10 @@ const searchLimits = new Map<string, number>([
   ["brief", 0], ["creative_build", 0], // Creative dispatch additionally validates the saved text route.
 ]);
 
+// These agents compose database work or render locally. Downstream agents
+// have their own leases and must reserve separately before making paid calls.
+const zeroCostWorkers = new Set(["campaign_sweep", "local_video_render"]);
+
 const researchModel = "claude-sonnet-4-6";
 async function clientPolicy(db: SupabaseClient, clientId: string) {
   try {
@@ -72,9 +76,13 @@ export class AgentBudget {
   }
 
   async prepare(model: string) {
+    if (!this.job.client_id) throw new HardBudgetHold("This job has no budget client.");
+    if (zeroCostWorkers.has(this.job.agent_key)) {
+      await this.receipt("reserve", 0, 0);
+      return model;
+    }
     const searches = searchLimits.get(this.job.agent_key);
     if (searches === undefined) throw new HardBudgetHold("This agent has no reviewed model-spend bound.");
-    if (!this.job.client_id) throw new HardBudgetHold("This job has no budget client.");
     if (this.job.agent_key === "market") {
       const policy = await clientPolicy(this.db, this.job.client_id);
       if (policy === "legacy") throw new HardBudgetHold("Claim and client budget policy disagree.");

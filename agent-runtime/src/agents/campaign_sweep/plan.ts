@@ -19,7 +19,7 @@ export type SweepPiece = {
 
 export type SweepStep = {
   stepKey: string;
-  agentKey: "ideation" | "brief" | "creative_build" | "video_build" | "video_edit" | "google_search_copy";
+  agentKey: "ideation" | "brief" | "creative_build" | "video_build" | "video_edit" | "google_search_copy" | "local_video_render";
   dependencies: string[];
   /** Exactly one of these, which add_workflow_agent_step enforces. */
   inputTable: string;
@@ -76,6 +76,7 @@ export function sweepSteps(args: {
   pieces?: readonly SweepPiece[];
   plannedIdeaIds?: readonly string[];
   filedBriefs?: ReadonlyMap<string, string>;
+  localSingleVideo?: boolean;
 }): SweepStep[] {
   const routes: Route[] = [
     ...Array.from({ length: args.organicCount }, () => "organic" as Route),
@@ -152,6 +153,20 @@ export function sweepSteps(args: {
       usesClientAsInput: false,
       inputParams: productionParams,
     });
+
+    if (args.localSingleVideo && piece.media_type === "video") {
+      steps.push({
+        stepKey: `piece${n}_edit`,
+        agentKey: "local_video_render",
+        dependencies: filedBriefId ? [] : [briefKey],
+        inputTable: "client_briefs",
+        inputFromStepKey: filedBriefId ? null : briefKey,
+        inputId: filedBriefId ?? null,
+        usesClientAsInput: false,
+        inputParams: {},
+      });
+      return;
+    }
 
     steps.push({
       stepKey: createKey,

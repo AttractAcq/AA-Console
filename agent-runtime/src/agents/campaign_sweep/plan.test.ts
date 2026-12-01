@@ -207,3 +207,22 @@ describe("the chain a plan implies", () => {
     }
   });
 });
+
+it.each([["paid", "single"], ["paid", "reel"], ["organic", "reel"], ["organic", "story"]] as const)("routes %s %s through the local renderer", (route, content_format) => {
+  const request = {
+    organicCount: route === "organic" ? 1 : 0, paidCount: route === "paid" ? 1 : 0,
+    platform: "instagram", campaignId: "campaign",
+    pieces: [{ route, platform: "instagram", media_type: "video", content_format }],
+    plannedIdeaIds: ["idea"] as string[], filedBriefs: new Map([["idea", "brief"]]),
+  } as const;
+  expect(sweepSteps({ ...request, localSingleVideo: true })).toEqual([{
+    stepKey: "piece1_edit", agentKey: "local_video_render", dependencies: [],
+    inputTable: "client_briefs", inputFromStepKey: null, inputId: "brief",
+    usesClientAsInput: false, inputParams: {},
+  }]);
+  expect(sweepSteps(request).map((step) => step.agentKey))
+    .toEqual(["creative_build", "video_build", "video_edit"]);
+  const unfiled = sweepSteps({ ...request, filedBriefs: new Map(), localSingleVideo: true });
+  expect(unfiled.map((step) => step.agentKey)).toEqual(["brief", "local_video_render"]);
+  expect(unfiled[1]).toMatchObject({ dependencies: ["piece1_brief"], inputFromStepKey: "piece1_brief" });
+});

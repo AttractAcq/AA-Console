@@ -6,6 +6,7 @@ import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { storeVerifiedRender } from "../code-video/verified-file.mjs";
 
 const [ref, client, brief] = process.argv.slice(2);
 const uuid = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
@@ -62,7 +63,7 @@ function probe(file) {
   return v;
 }
 try {
-  let localHash;
+  let renderedBytes;
   if (!existing) {
     await writeFile(item("storyboard.json"),JSON.stringify({scenes,brand:project.brand_snapshot}),{mode:0o600});
     run(process.execPath,[path.join(base,"compile-workspace.mjs"),item("storyboard.json"),item("composition"),
@@ -70,14 +71,15 @@ try {
     run(process.execPath,[path.join(base,"node_modules/hyperframes/bin/hyperframes.mjs"),"render",item("composition"),
       "--output",item("draft.mp4"),"--fps","30","--workers","1"]);
     probe(item("draft.mp4"));
-    const bytes = await readFile(item("draft.mp4"));
-    localHash = digest(bytes);
-    checked(await bucket.upload(key,bytes,{contentType:"video/mp4",upsert:false}));
+    renderedBytes = await readFile(item("draft.mp4"));
   }
   // A retry reconciles a completed upload. No second render or overwrite.
-  const bytes = Buffer.from(await checked(await bucket.download(key)).arrayBuffer());
+  const bytes = renderedBytes
+    ? await storeVerifiedRender({ bucket, key, bytes: renderedBytes,
+      receipt: { bytes: renderedBytes.length, sha256: digest(renderedBytes) } })
+    : Buffer.from(await checked(await bucket.download(key)).arrayBuffer());
   const hash = digest(bytes);
-  if ((localHash && localHash !== hash) || (enrolled.file_sha256 && enrolled.file_sha256 !== hash)) {
+  if (enrolled.file_sha256 && enrolled.file_sha256 !== hash) {
     throw new Error("Downloaded bytes differ from their render receipt.");
   }
   await writeFile(item("readback.mp4"),bytes,{mode:0o600});
