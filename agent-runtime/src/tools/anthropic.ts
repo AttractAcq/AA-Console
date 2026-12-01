@@ -43,6 +43,15 @@ export interface AgentLoopOptions {
   maxTurns?: number;
   maxSearches?: number;
   onProgress?: (note: string) => void;
+  /**
+   * Checks a submission the schema cannot express (counts, word limits,
+   * cross-field rules). Returning a message sends it back to the model as a
+   * failed tool call in the same conversation, so it fixes the payload with
+   * full context instead of the whole job being retried from scratch.
+   */
+  validate?: (submitted: Record<string, unknown>) => string | null;
+  /** How many times a submission may be sent back before the last one is returned as-is. Default 2. */
+  maxValidationRounds?: number;
 }
 
 export interface AgentLoopResult {
@@ -184,6 +193,7 @@ export async function runAgentLoop(options: AgentLoopOptions): Promise<AgentLoop
 
   const usageWithCost = () => ({ ...totals, costUsd: estimateCostUsd(model, totals) });
   const startedAt = Date.now();
+  let validationRounds = 0;
 
   for (let turn = 1; turn <= maxTurns; turn += 1) {
     // Checked before starting a turn, not after: the point is not to begin
@@ -261,11 +271,31 @@ export async function runAgentLoop(options: AgentLoopOptions): Promise<AgentLoop
         block.type === "tool_use" && block.name === submitTool.name,
     );
     if (submitCall) {
-      return {
-        submitted: submitCall.input as Record<string, unknown>,
-        usage: usageWithCost(),
-        turns: turn,
-      };
+      const submitted = submitCall.input as Record<string, unknown>;
+      const rejection = options.validate?.(submitted) ?? null;
+      // The caller re-checks whatever comes back, so returning a submission
+      // that still fails after the last round is safe: it is refused there.
+      if (!rejection || validationRounds >= (options.maxValidationRounds ?? 2)) {
+        return { submitted, usage: usageWithCost(), turns: turn };
+      }
+      validationRounds += 1;
+      onProgress?.(`Submission sent back for fixes (round ${validationRounds}).`);
+      messages.push({ role: "assistant", content: response.content as Blocks });
+      messages.push({
+        role: "user",
+        content: response.content
+          .filter((block): block is Anthropic.Messages.ToolUseBlock => block.type === "tool_use")
+          .map((block) => ({
+            type: "tool_result" as const,
+            tool_use_id: block.id,
+            is_error: true,
+            content:
+              block.id === submitCall.id
+                ? `Not accepted. Fix every point below and call ${submitTool.name} again with the complete payload:\n${rejection}`
+                : "Not run.",
+          })),
+      });
+      continue;
     }
 
     messages.push({ role: "assistant", content: response.content as Blocks });

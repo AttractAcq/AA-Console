@@ -8,6 +8,11 @@
 // sections, so it writes back to the client_pages row the form created.
 // Gated on offer_strategy — a page selling an offer nobody has defined is
 // just copy.
+//
+// The model writes WORDS into a fixed section contract (acq/spec.ts) and code
+// renders them with the house template (acq/render.ts). It used to return a
+// whole HTML document and redesign the page on every run; see spec.ts for why
+// that stopped.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { anthropicKeyForAgent, type RuntimeConfig } from "../../config.js";
@@ -21,6 +26,11 @@ import type { BusinessContext } from "../shared.js";
 import { loadPagePackage, renderPackage } from "./aggregate.js";
 import { pageProblem, recruitmentPageProblem } from "./safety.js";
 import { loadArtifactCampaignOffer } from "../campaign-offer.js";
+import { asPageSpec, PAGE_SPEC_SCHEMA, pageSpecProblems, type PageSpec } from "./acq/spec.js";
+import { availableCtaTargets, renderPage, themeNotes, type RenderContext } from "./acq/render.js";
+import { PAGE_COPY_RULES, PAGE_SECTION_GUIDE, PAGE_THEME_GUIDE } from "./acq/prompt.js";
+import { brandThemeBlock, loadPageAssets } from "./acq/assets.js";
+import { imageMenu } from "./acq/proof-images.js";
 
 const PAGE_KIND: Record<string, string> = {
   landing: "a primary landing page — the main page traffic is sent to, carrying the core offer",
@@ -41,7 +51,7 @@ const RECRUITMENT_BLOCK = `THIS IS A HIRING PAGE, NOT A SELLING PAGE
 
 The reader is a person deciding whether to apply for a job. They are not a business deciding whether to buy, and nothing on this page is being sold to them.
 
-So the page must say, at the top and in plain words, that Attract Acquisition is hiring and for what. A visitor who cannot tell within one screen that this is a job advert has been sent to the wrong page.
+So the page must say, at the top and in plain words, that Attract Acquisition is hiring and for what. A visitor who cannot tell within one screen that this is a job advert has been sent to the wrong page. Put it in hero.pill and hero.headline.
 
 WHAT IT HAS TO COVER
 - What the work actually is, day to day. Not "join our dynamic team".
@@ -53,6 +63,26 @@ They are context for what the work involves — whose accounts this person would
 
 NEVER INVENT ANY OF THIS
 A salary, a day rate, a benefit, a start date, an office location, a team size, or how many people applied. If the brief does not state it, the page does not mention it. A candidate who accepts on the strength of an invented number finds out at the offer stage, and that is AA's problem to have caused.`;
+
+/** Render and check a spec end to end. Returns the HTML, or every reason it cannot ship. */
+export function buildPageFromSpec(
+  spec: PageSpec,
+  ctx: RenderContext & { proof: Parameters<typeof pageSpecProblems>[1]["proof"]; sourceText?: string },
+  opts: { recruitment: boolean },
+): { html: string; problems: string[] } {
+  const problems = pageSpecProblems(spec, {
+    availableTargets: availableCtaTargets(ctx.identity),
+    proof: ctx.proof,
+    imageRefs: Object.keys(ctx.images ?? {}),
+    sourceText: ctx.sourceText,
+  });
+  if (problems.length > 0) return { html: "", problems };
+  const html = renderPage(spec, ctx);
+  const check = opts.recruitment
+    ? recruitmentPageProblem(spec.hero.headline, html)
+    : pageProblem(spec.hero.headline, html);
+  return { html, problems: check ? [check] : [] };
+}
 
 export async function runLandingPageJob(
   sb: SupabaseClient,
@@ -121,35 +151,39 @@ export async function runLandingPageJob(
   // is the single worst place to invent a claim, because it is the page a
   // regulator or a disappointed customer reads back to you — so identity and
   // proof arrive with the same discipline the creative stages use.
-  const [pkg, { data: brandRow }] = await Promise.all([
-    loadPagePackage(sb, job.client_id, clientName),
-    sb
-      .from("client_brand_profiles")
-      .select("custom_css")
-      .eq("client_id", job.client_id)
-      .maybeSingle(),
-  ]);
-  const packageBlock = renderPackage(pkg, (brandRow?.custom_css as string | null) ?? null);
+  const pkg = await loadPagePackage(sb, job.client_id, clientName);
+  const packageBlock = renderPackage(pkg, null, { writerOnly: true });
+  // Proof photos, the client's own stylesheet, and the theme their other
+  // pages wear. Loaded once; every validation round renders with them.
+  const assets = await loadPageAssets(sb, job.client_id, page.id, pkg.proof);
+
+  const targets = availableCtaTargets(pkg.identity);
+  if (targets.length === 0) {
+    return {
+      ok: false,
+      retryable: false,
+      failureMessage:
+        "There is no WhatsApp number, phone number or website on file for this client, so the page has nowhere to send a visitor. Add one to the client's contact details and try again.",
+    };
+  }
 
   const submitTool = {
     name: "submit_page",
-    description: "Submit the finished page. Call this exactly once.",
+    description: "Submit the finished page. Call this exactly once (again only if a submission is sent back).",
     inputSchema: {
       type: "object",
       properties: {
         title: { type: "string", description: "Internal title for this page." },
-        headline: { type: "string", description: "The main headline a visitor reads first." },
-        subheadline: { type: "string", description: "The line under the headline." },
-        primary_cta: { type: "string", description: "The primary call to action button text." },
         meta_title: { type: "string", description: "What a browser tab and a search result show. Under 60 characters." },
         meta_description: { type: "string", description: "The search-result snippet. Under 155 characters, written to earn the click." },
-        html: {
+        gaps: {
           type: "string",
           description:
-            "The complete page as a single self-contained HTML document: <!doctype html> through </html>, with all CSS in one <style> block in the head. No external stylesheets, no frameworks, no <script>. Responsive down to 360px.",
+            "For the operator, never shown on the page: proof, facts or details the page would be stronger with but that you were not given. Empty string if none.",
         },
+        page: PAGE_SPEC_SCHEMA,
       },
-      required: ["title", "headline", "subheadline", "primary_cta", "meta_title", "meta_description", "html"],
+      required: ["title", "meta_title", "meta_description", "gaps", "page"],
       additionalProperties: false,
     },
   };
@@ -190,31 +224,30 @@ export async function runLandingPageJob(
     }
   }
 
-  const system = `You are a senior web design engineer building high-converting campaign landing pages for Attract Acquisition. Design and implement a polished mobile-first page specific to the campaign and brand.
+  const system = `You are a senior direct-response copywriter and art director building high-converting landing pages for Attract Acquisition's clients, with the structure and discipline of acquisition.com: few words, one action, proof shown rather than claimed.
 
 You are writing ${kind}.
 ${isRecruitment ? `\n${RECRUITMENT_BLOCK}\n` : ""}
+HOW THE PAGE IS MADE
+A house template renders the page from your choices. You decide:
+1. which sections the page needs, in what order, from a library that fits any business;
+2. a layout for each section from its variants;
+3. the theme — typefaces, corners, borders, shadows, button style, surfaces, label style, spacing — so the page looks like THIS business. The brand's own colours and named typefaces are applied automatically on top;
+4. every word, in plain text, inside strict budgets.
+You cannot write HTML, CSS, colours or extra buttons — markup in a field is shown to the visitor as literal text. Photos come only from PROOF PHOTOS, by reference.
 
-WHAT MAKES THIS PAGE WORK
-- In the first viewport, communicate the outcome, show a relevant visual, and make the primary action visible. Use one short headline, one supporting sentence, and a clear CTA. Trim the rest to essentials, with short paragraphs and scannable groups. Put secondary objections in a compact native details/summary FAQ.
-- Lead with what the buyer wants, not with who the business is. "About us" is not a headline.
-- Handle the real objections from the ICP, in the order they occur to the reader. An unhandled objection does not go away, it just becomes a silent exit.
-- One primary action. Repeat it; do not compete with it.
+${PAGE_SECTION_GUIDE}
+
+${PAGE_THEME_GUIDE}
+
+${PAGE_COPY_RULES}
 
 ABSOLUTE RULES
-- Only reference proof you were actually given. If there is none, write a page that works without a proof claim and say so at the end of your body under a "Gaps" heading — do not invent a statistic, a testimonial, a customer, a guarantee or a credential. This is the page a regulator or a disappointed customer reads back to you.
+- Only reference proof you were actually given. If there is none, write a page that works without a proof claim: leave testimonials out of the order, keep trust_line to true facts or empty, and list what is missing in the gaps field — never on the page. Do not invent a statistic, a testimonial, a customer, a guarantee, a rating or a credential. This is the page a regulator or a disappointed customer reads back to you.
 - ${campaignOffer ? "Use the exact approved campaign offer version in the prompt as the authority. Never change its promise, price, claims or exclusions; the broader offer strategy is context." : "Respect anything the offer strategy lists as a limit or a thing that cannot be promised. Those are hard constraints, not preferences."}
 - Match the brand voice you are given. If it says never to say something, never say it.
 - Write in the buyer's language, taken from the ICP, not in marketing register.
-
-BUILDING THE PAGE
-You return one self-contained HTML document. All styling goes in a single <style> block in the head.
-- No external stylesheets, no CDN, no framework, no web fonts fetched over the network. A page that cannot render offline is a page that renders differently for the client than for you.
-- No <script> of any kind. This page is previewed inside the agency's own console; a page that executes is a page that can act on whoever opens it.
-- No tracking pixels, analytics, iframes, or externally fetched images. Use supplied, approved inline image assets when available. Otherwise create an original, campaign-specific inline SVG illustration or CSS product mockup. For a proof workflow, show the steps visually. Never invent customer photos, results, or testimonials.
-- Give each section a clear visual role. Use distinctive brand-led typography, an intentional grid and spacing scale, high-contrast CTA states, and visual hierarchy over walls of copy. Use subtle CSS motion to support a key transition or product demonstration and disable it under prefers-reduced-motion. Keep content visible with motion disabled.
-- Responsive to 360px without horizontal scrolling. Real headings in order, one <h1>, buttons that are buttons or links, alt text on anything that needs it.
-- Every contact detail and every proof claim comes from what you were given, verbatim. This is a page a regulator or a disappointed customer reads back to you.`;
+- Every contact detail and every proof claim comes from what you were given, verbatim. The button's destination is chosen with cta.target from what is on file: ${targets.join(", ")}.`;
 
   const prompt = `Write ${kind}.
 
@@ -235,8 +268,32 @@ ICP AND BRAND STRATEGY — who is reading, and the voice to hold
 ${renderUpstream(records.filter((r) => r.domain !== "offer_strategy"))}
 
 ${packageBlock}
+
+${imageMenu(assets.images)}
+
+${brandThemeBlock(pkg.brand, assets.siblingTheme)}
 ${adBlock}
 Call ${submitTool.name} once when you are done.`;
+
+  const metaFor = (submitted: Record<string, unknown>) => ({
+    title: String(submitted.meta_title ?? "").trim() || page.title,
+    description: String(submitted.meta_description ?? "").trim(),
+  });
+  const build = (submitted: Record<string, unknown>) =>
+    buildPageFromSpec(
+      asPageSpec(submitted.page),
+      {
+        identity: pkg.identity,
+        brand: pkg.brand,
+        proof: pkg.proof,
+        images: assets.images,
+        customCss: assets.customCss,
+        // Every figure on the page must come from what the agent was given.
+        sourceText: prompt,
+        meta: metaFor(submitted),
+      },
+      { recruitment: isRecruitment },
+    );
 
   await appendEvent(sb, job.id, `Writing ${page.page_type} page "${page.title}".`);
 
@@ -251,6 +308,10 @@ Call ${submitTool.name} once when you are done.`;
       prompt,
       submitTool,
       enableWebSearch: false,
+      validate: (submitted) => {
+        const { problems } = build(submitted);
+        return problems.length ? problems.map((p) => `- ${p}`).join("\n") : null;
+      },
     });
   } catch (error) {
     if (error instanceof ProviderError) {
@@ -277,18 +338,30 @@ Call ${submitTool.name} once when you are done.`;
   };
 
   const s = (key: string) => String(result.submitted[key] ?? "").trim();
-  const headline = s("headline");
-  const html = s("html");
-
-  const problem = isRecruitment
-    ? recruitmentPageProblem(headline, html)
-    : pageProblem(headline, html);
-  if (problem) {
-    return { ok: false, retryable: true, failureMessage: problem, usage };
+  const spec = asPageSpec(result.submitted.page);
+  const { html, problems } = build(result.submitted);
+  if (problems.length > 0) {
+    return {
+      ok: false,
+      retryable: true,
+      failureMessage: `The page did not meet the page contract: ${problems.slice(0, 5).join(" ")}`,
+      usage,
+    };
   }
 
-  // body keeps a readable summary so a page is legible without rendering it.
-  const summary = [`# ${headline}`, s("subheadline"), "", `**Call to action:** ${s("primary_cta")}`]
+  // body keeps a readable summary so a page is legible without rendering it,
+  // and is where the operator sees the gaps — they never reach a visitor.
+  const gaps = s("gaps");
+  const notes = themeNotes(spec, pkg.brand);
+  const summary = [
+    `# ${spec.hero.headline}`,
+    spec.hero.subheadline,
+    `**Call to action:** ${spec.cta.label}`,
+    `**Sections:** ${spec.order.map((k) => `${k} (${(spec as unknown as Record<string, { layout?: string }>)[k]?.layout ?? "-"})`).join(" → ")}`,
+    `**Theme:** ${spec.theme.heading_font} / ${spec.theme.body_font}, ${spec.theme.radius} corners, ${spec.theme.button} buttons, ${spec.theme.surface} surfaces`,
+    notes.length ? `## Design notes\n${notes.map((n) => `- ${n}`).join("\n")}` : "",
+    gaps ? `## Gaps\n${gaps}` : "",
+  ]
     .filter(Boolean)
     .join("\n\n");
 

@@ -26,6 +26,12 @@ import { loadUpstreamRecords, renderContext, renderUpstream } from "../shared.js
 import type { BusinessContext } from "../shared.js";
 import { loadPagePackage, renderPackage } from "../landing_page/aggregate.js";
 import { htmlSafetyProblem } from "../landing_page/safety.js";
+import { buildPageFromSpec } from "../landing_page/index.js";
+import { extractSpec, shrinkEmbeddedFonts } from "../landing_page/acq/render.js";
+import { asPageSpec, PAGE_SPEC_SCHEMA } from "../landing_page/acq/spec.js";
+import { PAGE_COPY_RULES, PAGE_SECTION_GUIDE, PAGE_THEME_GUIDE } from "../landing_page/acq/prompt.js";
+import { brandThemeBlock, loadPageAssets } from "../landing_page/acq/assets.js";
+import { imageMenu } from "../landing_page/acq/proof-images.js";
 
 type FindingRow = {
   id: string;
@@ -56,7 +62,7 @@ export async function runPageReviseJob(
 
   const { data: page, error: pageError } = await sb
     .from("client_pages")
-    .select("id, title, brief, html, current_revision")
+    .select("id, page_type, title, brief, html, current_revision, meta_title, meta_description")
     .eq("id", job.input_id)
     .maybeSingle();
   if (pageError) throw new Error(`Failed to load page: ${pageError.message}`);
@@ -119,7 +125,70 @@ export async function runPageReviseJob(
     loadPagePackage(sb, job.client_id, clientName),
   ]);
 
-  const submitTool = {
+  const findingList = fixable
+    .map(
+      (f, i) =>
+        `${i + 1}. [${f.category}] ${f.title}\n   Why it matters: ${f.explanation}${
+          f.suggested_direction ? `\n   Direction: ${f.suggested_direction}` : ""
+        }`,
+    )
+    .join("\n\n");
+
+  // Pages built by the house template carry their spec. Those are revised as
+  // words in the same contract and re-rendered, so a revision cannot drift
+  // from the design or slip past the word limits a fresh build is held to.
+  const currentSpec = extractSpec(page.html as string);
+  // Without a usable spec the model edits HTML. Embedded fonts are swapped for
+  // short tokens on the way out and restored on the way back in.
+  const shrunk = shrinkEmbeddedFonts(page.html as string);
+  const isRecruitment = page.page_type === "recruitment";
+  const meta = {
+    title: (page.meta_title as string | null) || (page.title as string),
+    description: (page.meta_description as string | null) ?? "",
+  };
+  // Only a spec page re-renders, so only it needs photos and the stylesheet.
+  const assets = currentSpec
+    ? await loadPageAssets(sb, job.client_id, page.id as string, pkg.proof)
+    : null;
+  let sourceText = "";
+  const buildFrom = (submitted: Record<string, unknown>) =>
+    buildPageFromSpec(
+      asPageSpec(submitted.page),
+      {
+        identity: pkg.identity,
+        brand: pkg.brand,
+        proof: pkg.proof,
+        images: assets?.images,
+        customCss: assets?.customCss,
+        sourceText,
+        meta,
+      },
+      { recruitment: isRecruitment },
+    );
+
+  const submitTool = currentSpec
+    ? {
+        name: "submit_revision",
+        description: "Submit the revised page. Call this exactly once (again only if a submission is sent back).",
+        inputSchema: {
+          type: "object",
+          properties: {
+            page: PAGE_SPEC_SCHEMA,
+            summary: {
+              type: "string",
+              description: "What you changed and why, in two or three sentences a person can check against the page.",
+            },
+            not_applied: {
+              type: "string",
+              description:
+                "Any selected finding you did not apply, and why. Empty string if you applied them all.",
+            },
+          },
+          required: ["page", "summary", "not_applied"],
+          additionalProperties: false,
+        },
+      }
+    : {
     name: "submit_revision",
     description: "Submit the revised page. Call this exactly once.",
     inputSchema: {
@@ -145,7 +214,28 @@ export async function runPageReviseJob(
     },
   };
 
-  const system = `You revise conversion pages for Attract Acquisition, a marketing agency.
+  const specSystem = `You revise conversion pages for Attract Acquisition, a marketing agency.
+
+You are given the words of a page that already works, as a structured page spec, and a short list of specific problems a person has chosen to fix. Your job is to fix those and leave everything else alone. The visual design is a fixed template; you edit words and section choices only, and return the complete spec.
+
+WHAT TO CHANGE
+- Fix what is on the list. Do not rewrite the page.
+- Preserve every claim, number, name, contact detail and proof point exactly as it appears. A field that is not part of a listed problem comes back unchanged.
+- Keep the section order unless a listed problem is about the structure.
+
+${PAGE_SECTION_GUIDE}
+
+${PAGE_THEME_GUIDE}
+
+${PAGE_COPY_RULES}
+
+ABSOLUTE RULES
+- Never add a fact that is not already on the page or in what you were given. No testimonial, no statistic, no price, no guarantee, no credential, no award, no customer count, no years in business, no location you were not told about.
+- If fixing a listed problem would require a fact you do not have, do not invent it — leave that part as it is and say so in not_applied. Leaving something unfixed is a correct outcome.
+- Only reference proof you were given as cleared.
+- Match the brand voice you are given.`;
+
+  const htmlSystem = `You revise conversion pages for Attract Acquisition, a marketing agency.
 
 You are given a page that already works and a short list of specific problems a person has chosen to fix. Your job is to fix those and leave everything else alone.
 
@@ -163,14 +253,7 @@ ABSOLUTE RULES
 THE OUTPUT
 Return the complete page, not a fragment or a diff. All styling stays in one <style> block in the head. No <script> of any kind, no iframe, no inline event handlers, no external stylesheets, fonts or images — this page is served publicly and must render offline and identically for everyone.`;
 
-  const findingList = fixable
-    .map(
-      (f, i) =>
-        `${i + 1}. [${f.category}] ${f.title}\n   Why it matters: ${f.explanation}${
-          f.suggested_direction ? `\n   Direction: ${f.suggested_direction}` : ""
-        }`,
-    )
-    .join("\n\n");
+  const system = currentSpec ? specSystem : htmlSystem;
 
   const prompt = `Revise this ${clientName} page.
 
@@ -186,12 +269,12 @@ ${renderContext(context as BusinessContext | null)}
 OFFER STRATEGY AND ICP
 ${renderUpstream(records)}
 
-${renderPackage(pkg, null)}
+${renderPackage(pkg, null, { writerOnly: Boolean(currentSpec) })}
 
-THE CURRENT PAGE
-${page.html}
+${currentSpec && assets ? `${imageMenu(assets.images)}\n\n${brandThemeBlock(pkg.brand, null)}\n\nTHE CURRENT PAGE SPEC\n${JSON.stringify(currentSpec, null, 2)}` : `THE CURRENT PAGE\n${shrunk.html}`}
 
 Call ${submitTool.name} once when you are done.`;
+  sourceText = prompt;
 
   await appendEvent(
     sb,
@@ -210,6 +293,12 @@ Call ${submitTool.name} once when you are done.`;
       prompt,
       submitTool,
       enableWebSearch: false,
+      validate: currentSpec
+        ? (submitted) => {
+            const { problems } = buildFrom(submitted);
+            return problems.length ? problems.map((p) => `- ${p}`).join("\n") : null;
+          }
+        : undefined,
     });
   } catch (error) {
     if (error instanceof ProviderError) {
@@ -235,14 +324,29 @@ Call ${submitTool.name} once when you are done.`;
     costUsd: result.usage.costUsd,
   };
 
-  const html = String(result.submitted.html ?? "").trim();
   const summary = String(result.submitted.summary ?? "").trim();
   const notApplied = String(result.submitted.not_applied ?? "").trim();
 
-  // The same check a fresh build gets. Not a copy of it — the same function.
-  const problem = htmlSafetyProblem(html);
-  if (problem) {
-    return { ok: false, retryable: true, failureMessage: problem, usage };
+  let html: string;
+  if (currentSpec) {
+    // The same render-and-check a fresh build gets. Not a copy of it — the same function.
+    const built = buildFrom(result.submitted);
+    if (built.problems.length > 0) {
+      return {
+        ok: false,
+        retryable: true,
+        failureMessage: `The revision did not meet the page contract: ${built.problems.slice(0, 5).join(" ")}`,
+        usage,
+      };
+    }
+    html = built.html;
+  } else {
+    html = shrunk.restore(String(result.submitted.html ?? "").trim());
+    // The same check a fresh build gets. Not a copy of it — the same function.
+    const problem = htmlSafetyProblem(html);
+    if (problem) {
+      return { ok: false, retryable: true, failureMessage: problem, usage };
+    }
   }
 
   const { data: revisionNumber, error: revisionError } = await sb.rpc("record_page_revision", {
