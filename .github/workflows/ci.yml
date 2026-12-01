@@ -151,6 +151,9 @@ jobs:
       - run: node scripts/export-ir-schema.mjs --check
       - name: Build both shared code-video profiles
         working-directory: video-render/code-video
+        env:
+          # Kokoro runs on the CPU; skip onnxruntime-node's CUDA download.
+          ONNXRUNTIME_NODE_INSTALL_CUDA: skip
         run: |
           npm ci
           npm test
