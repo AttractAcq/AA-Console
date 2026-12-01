@@ -74,14 +74,18 @@ describe("BriefsPanel human Create handoff", () => {
     expect(await screen.findByText(/Taylor: delivered/)).toBeInTheDocument();
     expect(screen.getByLabelText("Content production stages")).toHaveTextContent("Create");
   });
-  it("offers an approved video brief as a sourced code-video entry", async () => {
-    briefStatus.value = "approved";
+  it.each(["approved", "in_production", "complete"])("queues the local video worker from a %s video brief", async (status) => {
+    briefStatus.value = status;
+    excludeProof.mockClear();
+    excludeProof.mockResolvedValue({ data: "job-1", error: null });
     render(<MemoryRouter><BriefsPanel /></MemoryRouter>);
     fireEvent.click(screen.getByRole("button", { name: "Video" }));
     expect(await screen.findByText("Founder video")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Actions for / }));
-    expect(screen.getByRole("menuitem", { name: "Start code video from brief" }))
-      .toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Start code video from brief" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Generate video" }));
+    expect(await screen.findByText(/Video render queued/)).toBeInTheDocument();
+    expect(excludeProof).toHaveBeenCalledWith("request_local_video_v1", expect.objectContaining({ p_brief_id: "brief-1" }));
   });
 });
 

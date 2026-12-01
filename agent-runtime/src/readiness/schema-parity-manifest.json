@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "migrationSourceDigest": "fe180323608e0bf4666b29201ef169b178568417e679b475e75d0a271febdaad",
-  "generatedTypesSha256": "5bbcdf4e6d66d983f207390170cf12c245220a57d1d9ac4a4fa117d6cfa6132a",
-  "generatedSchemaBodySha256": "10f2499d1cab92a9bc12f288456f8eb67be2c6f0714618af8e9a072864e9ff7a",
+  "migrationSourceDigest": "5a2c1ffca5c4fb02702204449773096265b94cf95dba9723edb55a853a615e01",
+  "generatedTypesSha256": "108239295a1c9ef869ec34d1e5718df645537eff712516239f8fafc8517b2a3b",
+  "generatedSchemaBodySha256": "07e8f642f394f7a66de8828e01069d9414c17e320e8acb70f0107039fdccf2c6",
   "localMigrations": [
     {
       "version": "20260903104450",
@@ -5183,6 +5183,13 @@
       "filename": "20261124063800_723_zero_cost_video_worker_budget.sql",
       "sha256": "1382f86d9a58f1b0373f0f23d3e47f437ef52ca02b87574c1cca2c5dd48ae950",
       "trimmedMd5": "6e8357adede0dd95e4cd9045f4c9e30d"
+    },
+    {
+      "version": "20261201090000",
+      "name": "724_local_video_any_video_brief",
+      "filename": "20261201090000_724_local_video_any_video_brief.sql",
+      "sha256": "aafe7d357f2072b5fae8589210f726969394ab17f16d93264e96795bfd010664",
+      "trimmedMd5": "d9a33df6d4d3ea4adbb2d7f61617b4fd"
     }
   ],
   "historySql": "select version,name,\n  coalesce(cardinality(statements),0)::integer as statement_count,\n  md5(array_to_string(statements,chr(10))) as stored_sql_md5,\n  case when cardinality(statements)=1 then md5(rtrim(statements[1],' ' || chr(10) || chr(13) || chr(9))) else null end as single_statement_trimmed_md5\n  from supabase_migrations.schema_migrations order by version",
