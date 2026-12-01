@@ -86,5 +86,44 @@ test("renders a storyboard brief as motion graphics with the client's theme", as
   assert.equal(sentAudio, "RIFF");
   assert.deepEqual(sentPlan.theme, theme);
   assert.equal(sentPlan.images["PRF-1"], "data:image/webp;base64,AAAA");
-  assert.deepEqual(calls, ["render", "upload", "file"]);
+  // The MP4, then its scene timings beside it.
+  assert.deepEqual(calls, ["render", "upload", "upload", "file"]);
+});
+
+
+test("automatic QA adjusts presentation only, then renders once", async () => {
+  const { brief, calls, ports } = fixture();
+  const storyboard = { version: 1, aspect: "9:16", voice: { mode: "captions_only", pace: "brisk" }, captions: "none",
+    music: { mood: "confident", energy: "medium", bpm: 110, arc: "steady" },
+    scenes: [{ purpose: "hook", template: "kinetic_type", seconds: 2, headline: "Hook line", voiceover: "" },
+      { purpose: "cta", template: "logo_end_card", seconds: 2, headline: "Book a call.", voiceover: "" }] };
+  ports.loadApprovedBrief = async () => ({ ...brief, video_storyboard: storyboard });
+  let rendered;
+  const render = ports.render;
+  ports.render = async (args) => { rendered = JSON.parse(await (await import("node:fs/promises")).readFile(args.plan, "utf8")); return render(args); };
+  const seen = [];
+  const critic = async ({ storyboard: sb, issues, round }) => {
+    seen.push({ round, seconds: sb.scenes[0].seconds, issues });
+    return round === 0
+      ? { verdict: "adjust", notes: "Hook too short", adjustments: { scenes: [{ scene: 1, seconds: 2.8, template: "headline_support", headline: "SNEAKY" }] } }
+      : { verdict: "pass", notes: "Good" };
+  };
+  const stills = async () => ({ stills: [], issues: [{ scene: 1, kind: "shrunk", text: "Hook line", scale: 0.5 }] });
+  await runApprovedBriefJob({ ...ports, critic, stills });
+  assert.equal(seen.length, 2);
+  assert.equal(seen[1].seconds, 2.8, "round two sees the adjusted storyboard");
+  assert.equal(rendered.storyboard.scenes[0].template, "headline_support");
+  assert.equal(rendered.storyboard.scenes[0].headline, "Hook line", "approved words never change");
+  assert.equal(calls.filter((c) => c === "render").length, 1);
+});
+
+test("a failing critic never blocks the render", async () => {
+  const { brief, ports } = fixture();
+  const storyboard = { version: 1, aspect: "9:16", voice: { mode: "captions_only", pace: "brisk" }, captions: "none",
+    music: { mood: "calm", energy: "low", bpm: 90, arc: "steady" },
+    scenes: [{ purpose: "hook", template: "kinetic_type", seconds: 2, headline: "Hook", voiceover: "" },
+      { purpose: "cta", template: "logo_end_card", seconds: 2, headline: "Book a call.", voiceover: "" }] };
+  ports.loadApprovedBrief = async () => ({ ...brief, video_storyboard: storyboard });
+  const result = await runApprovedBriefJob({ ...ports, critic: async () => { throw new Error("model unavailable"); }, stills: async () => ({ stills: [], issues: [] }) });
+  assert.ok(result.key);
 });

@@ -31715,6 +31715,57 @@ export type Database = {
           },
         ]
       }
+      video_revision_requests: {
+        Row: {
+          asset_id: string
+          brief_id: string
+          client_id: string
+          comments: Json
+          created_at: string
+          created_by: string | null
+          id: string
+          job_id: string | null
+          notes: string | null
+          previous_storyboard: Json | null
+          render_job_id: string | null
+          revised_storyboard: Json | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          asset_id: string
+          brief_id: string
+          client_id: string
+          comments: Json
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          job_id?: string | null
+          notes?: string | null
+          previous_storyboard?: Json | null
+          render_job_id?: string | null
+          revised_storyboard?: Json | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          asset_id?: string
+          brief_id?: string
+          client_id?: string
+          comments?: Json
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          job_id?: string | null
+          notes?: string | null
+          previous_storyboard?: Json | null
+          render_job_id?: string | null
+          revised_storyboard?: Json | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       video_scene_audio_attempts_v1: {
         Row: {
           client_id: string
@@ -40975,6 +41026,17 @@ export type Database = {
         }
         Returns: Json
       }
+      apply_video_revision_v1: {
+        Args: {
+          p_call_to_action: string
+          p_frame_plan: string[]
+          p_notes: string
+          p_request_id: string
+          p_script: string
+          p_storyboard: Json
+        }
+        Returns: string
+      }
       approval_source_state_v6: {
         Args: { p_request_id: string }
         Returns: string
@@ -49117,6 +49179,10 @@ export type Database = {
       request_video_edit: { Args: { p_asset_id: string }; Returns: string }
       request_video_repurpose_insights: {
         Args: { p_asset_id: string; p_direction?: string }
+        Returns: string
+      }
+      request_video_revision_v1: {
+        Args: { p_asset_id: string; p_comments: Json }
         Returns: string
       }
       request_video_seat_review_v6: {

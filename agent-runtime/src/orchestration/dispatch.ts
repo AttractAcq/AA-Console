@@ -8,6 +8,8 @@
 
 import { resolve } from "node:path";
 import { loadVideoRenderContext } from "../video/local-theme.js";
+import { makeVideoCritic } from "../video/critic.js";
+import { runVideoReviseJob } from "../agents/video_revise/index.js";
 import { pathToFileURL } from "node:url";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RuntimeConfig } from "../config.js";
@@ -143,6 +145,7 @@ const RUNNERS: Record<string, JobRunner> = {
   campaign_sweep: runCampaignSweepJob,
   lead_magnet_build: runLeadMagnetBuildJob,
   landing_page: runLandingPageJob,
+  video_revise: runVideoReviseJob,
   // The page, and then the thing standing on it.
   sales_agent: runSalesAgentJob,
   // The orchestrator's planning half; the executing half is SQL.
@@ -249,7 +252,7 @@ const RUNNERS: Record<string, JobRunner> = {
 
 const localVideoWorkerPath = process.env.LOCAL_VIDEO_WORKER_PATH?.trim();
 
-const runLocalVideoJob: JobRunner = async (sb, _config, _agent, job, deadlineAt) => {
+const runLocalVideoJob: JobRunner = async (sb, config, _agent, job, deadlineAt) => {
   if (!localVideoWorkerPath) throw new Error("Local video worker is unavailable.");
   const { runSupabaseLocalVideoJob } = await import(pathToFileURL(resolve(localVideoWorkerPath)).href);
   const signal = AbortSignal.timeout(Math.max(1, deadlineAt - Date.now()));
@@ -258,7 +261,9 @@ const runLocalVideoJob: JobRunner = async (sb, _config, _agent, job, deadlineAt)
   const { theme, images, voice } = job.client_id && job.input_id
     ? await loadVideoRenderContext(sb, job.client_id, job.input_id)
     : { theme: null, images: {}, voice: null };
-  await runSupabaseLocalVideoJob(sb, job, { signal, theme, images, voice });
+  // Automatic QA with Claude looking at the frames; best effort, never blocking.
+  const critic = process.env.VIDEO_CRITIC_ENABLED === "false" ? null : makeVideoCritic(config, deadlineAt);
+  await runSupabaseLocalVideoJob(sb, job, { signal, theme, images, voice, critic });
   return { ok: true, retryable: false, usage: { inputTokens: 0, outputTokens: 0, costUsd: 0 } };
 };
 

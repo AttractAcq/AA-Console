@@ -7,6 +7,7 @@ import { supabase } from "../lib/supabase";
 import { cn } from "../lib/cn";
 import { RepurposeModal } from "./RepurposeModal";
 import { FrameStrip } from "./FrameStrip";
+import { VideoRevisions } from "./video/VideoRevisions";
 
 type Review = {
   id: string;
@@ -233,6 +234,10 @@ export function MediaDetailModal({
               <p className="py-12 text-sm text-muted-foreground">Preview unavailable.</p>
             )}
           </div>
+
+          {asset.media_type === "video" && asset.edit_plan?.renderer === "local-html-ffmpeg" && (
+            <div className="border-b border-border px-5 py-4"><VideoRevisions assetId={asset.id} /></div>
+          )}
 
           {asset.source_asset_id && <section className="border-b border-border px-5 py-4">
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Original footage</h3>

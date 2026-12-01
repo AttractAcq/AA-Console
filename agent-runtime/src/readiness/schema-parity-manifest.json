@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "migrationSourceDigest": "c568fd9181c3cf0049b775933de4800489f34644d80181106104c5fe655a042b",
-  "generatedTypesSha256": "5c04df84fe4db63593ab058f9bb1ff751d41818ff5969dadb6a002f6a3436bb9",
-  "generatedSchemaBodySha256": "30ef97640cb8e1eba6b8d865b55eb4bd8db50e2e07160e06d88bf27ef104aa9f",
+  "migrationSourceDigest": "f0f21a2a2f6a76df8346143c9714b0fdd8477f8d01f99729aee3f6d07d18f117",
+  "generatedTypesSha256": "52e5fa7cdcfb063b7cf4b7bb3d33089880f2ae60a450a52f6f2a229d798f5378",
+  "generatedSchemaBodySha256": "ef544b588c7c7d335556fbbbfa8de32445877afd83af8c03355451afead55d12",
   "localMigrations": [
     {
       "version": "20260903104450",
@@ -5197,6 +5197,13 @@
       "filename": "20261201100000_725_video_storyboard.sql",
       "sha256": "e27d9a3b11635b32bc0998190c8591a9a36b0c8e7677aa7d16a04d0b45b74f69",
       "trimmedMd5": "42fa315fa77c152edacb8115aebca6d4"
+    },
+    {
+      "version": "20261201110000",
+      "name": "726_video_revision_requests",
+      "filename": "20261201110000_726_video_revision_requests.sql",
+      "sha256": "d01c6c41b93c4264a489e20cd479d56c0be2641d6ac0e3e5c47ae42a8a10ae48",
+      "trimmedMd5": "f8bfadece2a8654d52ade4b534819be5"
     }
   ],
   "historySql": "select version,name,\n  coalesce(cardinality(statements),0)::integer as statement_count,\n  md5(array_to_string(statements,chr(10))) as stored_sql_md5,\n  case when cardinality(statements)=1 then md5(rtrim(statements[1],' ' || chr(10) || chr(13) || chr(9))) else null end as single_statement_trimmed_md5\n  from supabase_migrations.schema_migrations order by version",

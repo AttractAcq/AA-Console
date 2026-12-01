@@ -124,3 +124,33 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const result = await renderVideo({ plan, profile, output, audio });
   console.log(JSON.stringify(result.receipt));
 }
+
+/**
+ * Half-resolution stills of every scene, at the moment its animation has
+ * settled, plus the stage's own layout problems. For the automatic critic:
+ * cheap to make and to send, no encoding.
+ */
+export async function captureStills({ storyboard, profile, theme = null, images = {}, signal }) {
+  const full = compileStoryboard(storyboard, profile);
+  const timeline = { ...full, width: Math.round(full.width / 2), height: Math.round(full.height / 2) };
+  let browser;
+  try {
+    browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+    signal?.throwIfAborted();
+    const page = await browser.newPage({ viewport: { width: timeline.width, height: timeline.height }, deviceScaleFactor: 1, serviceWorkers: "block" });
+    await page.route("**/*", (route) => route.abort());
+    await page.setContent(sceneMarkup);
+    await page.evaluate(mountSceneStage, { timeline, theme, images });
+    const issues = await page.evaluate(() => globalThis.stageIssues ?? []);
+    const stills = [];
+    for (const scene of timeline.scenes) {
+      signal?.throwIfAborted();
+      await page.evaluate((f) => globalThis.seekVideoFrame(f), scene.start + Math.floor(scene.frames * 0.75));
+      const jpeg = await page.screenshot({ type: "jpeg", quality: 70 });
+      stills.push({ scene: scene.index + 1, template: scene.template, jpegBase64: jpeg.toString("base64") });
+    }
+    return { stills, issues, seconds: full.totalFrames / full.fps };
+  } finally {
+    await browser?.close();
+  }
+}

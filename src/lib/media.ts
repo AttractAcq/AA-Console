@@ -64,6 +64,8 @@ export type MediaAsset = {
   delivery_bytes_sha256?: string | null;
   usage_rights?: "client_owned" | "licensed" | "agency_owned" | null;
   content_format?: "single" | "carousel" | "story" | "reel";
+  /** How the asset was made; the local video worker records { renderer: "local-html-ffmpeg", job_id, approval_digest }. */
+  edit_plan?: { renderer?: string; [key: string]: unknown } | null;
   member_id: string | null;
   created_at: string;
 };

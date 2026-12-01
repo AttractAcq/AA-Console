@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
 import { runApprovedBriefJob } from "./approved-job.mjs";
-import { renderVideo } from "./render.mjs";
+import { captureStills, renderVideo } from "./render.mjs";
 
 /**
  * theme and images come from the agent runtime, which resolves the client's
  * brand with the same theme code as the page builder and embeds any cleared
  * proof photos the storyboard cites.
  */
-export async function runSupabaseLocalVideoJob(sb, row, { signal, theme = null, images = {}, voice = null } = {}) {
+export async function runSupabaseLocalVideoJob(sb, row, { signal, theme = null, images = {}, voice = null, critic = null } = {}) {
   const lease = { p_job_id: row.id, p_lease_owner: row.lease_owner };
   const bucket = sb.storage.from("client-media");
   const job = {
@@ -32,6 +32,8 @@ export async function runSupabaseLocalVideoJob(sb, row, { signal, theme = null, 
     images,
     voice,
     signal,
+    critic,
+    stills: captureStills,
     loadApprovedBrief,
     render: (args) => renderVideo({ ...args, signal }),
     async fileForReview({ key, receipt }) {
