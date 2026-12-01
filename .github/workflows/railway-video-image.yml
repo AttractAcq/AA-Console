@@ -1,0 +1,21 @@
+name: Railway video image
+
+on:
+  pull_request:
+    paths:
+      - Dockerfile.railway
+      - railway.toml
+      - agent-runtime/**
+      - video-render/code-video/**
+      - .github/workflows/railway-video-image.yml
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --progress=plain -f Dockerfile.railway .
