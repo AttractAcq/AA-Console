@@ -269,7 +269,7 @@ export function ApproveAndBuildModal({
                 </span>
                 <span className="mt-1 block text-xs text-muted-foreground">
                   {peopleOnlyVideo
-                    ? "Use the local video workspace for AI video, or assign this brief to an editor."
+                    ? "Use Generate video on the brief for AI video, or assign it to an editor."
                     : "Writes the creative concept, then renders it. Text and image only."}
                 </span>
               </button>

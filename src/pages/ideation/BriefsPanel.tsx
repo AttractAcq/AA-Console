@@ -60,6 +60,10 @@ type Assignment = {
   team_members: { name: string } | null;
 };
 
+
+/** Brief statuses that are a human approval and can render on the local video worker. */
+const LOCAL_VIDEO_STATUSES: readonly string[] = ["approved", "in_production", "complete"];
+
 export function BriefsPanel({ stage = "brief", showJourney = true }: { stage?: "brief" | "create"; showJourney?: boolean } = {}) {
   const { clientId } = useParams<{ clientId: string }>();
   const navigate = useNavigate();
@@ -184,6 +188,45 @@ export function BriefsPanel({ stage = "brief", showJourney = true }: { stage?: "
     if (attempt && !attempt.job_id && brief.status === "draft" && !brief.archived_at)
       return [{ label: "Generate one image draft", onSelect: () => void queueImage(brief) }];
     return [];
+  }
+
+  // Every approved video brief renders on the local video worker. A draft is
+  // approved first; there is no other video producer to hand it to.
+  async function approveVideoBrief(brief: Brief) {
+    if (!clientId || busyBrief) return;
+    setBusyBrief(brief.id);
+    try {
+      const { data, error } = await supabase.from("client_briefs")
+        .update({ status: "approved" })
+        .eq("id", brief.id).eq("client_id", clientId)
+        .eq("status", "draft").eq("media_type", "video").eq("updated_at", brief.updated_at)
+        .select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error("The brief changed or you lack approval access. Refresh and try again.");
+      setNotice("Video brief approved. Generate video when you are ready.");
+      await refresh();
+    } catch (error) {
+      setNotice((error as { message?: string }).message ?? "Could not approve the video brief.");
+    } finally {
+      setBusyBrief(null);
+    }
+  }
+
+  async function generateVideo(brief: Brief) {
+    if (!clientId || busyBrief) return;
+    setBusyBrief(brief.id);
+    try {
+      const { error } = await supabase.rpc("request_local_video_v1", {
+        p_brief_id: brief.id, p_expected_updated_at: brief.updated_at,
+      });
+      if (error) throw error;
+      setNotice("Video render queued. The MP4 appears for review when it is done.");
+      await refresh();
+    } catch (error) {
+      setNotice((error as { message?: string }).message ?? "Could not queue the video render.");
+    } finally {
+      setBusyBrief(null);
+    }
   }
 
   async function excludeArtwork(brief: Brief) {
@@ -319,36 +362,40 @@ export function BriefsPanel({ stage = "brief", showJourney = true }: { stage?: "
             key={`a-${b.id}`}
             name={b.title}
             busy={busyBrief === b.id}
-            items={[
+            items={b.media_type === "video" ? [
+              ...(b.status === "draft" && !b.archived_at
+                ? [{ label: "Approve video brief", busyLabel: "Approving…", onSelect: () => void approveVideoBrief(b) }] : []),
+              ...(LOCAL_VIDEO_STATUSES.includes(b.status) && !b.archived_at
+                ? [{ label: "Generate video", busyLabel: "Queueing…", onSelect: () => void generateVideo(b) }] : []),
+              // People still film and edit some video; that route is unchanged.
+              ...((b.status === "draft" || b.status === "approved") && !b.archived_at
+                ? [{ label: "Assign to a person", onSelect: () => setBuilding(b) }] : []),
+              ...((assignments.get(b.id) ?? []).some((assignment) => assignment.asset_id)
+                ? [{ label: "View delivery", onSelect: () => navigate(deliveryHref()) }] : []),
+              ...(b.purpose === "client" && b.status === "draft" && !b.archived_at && !assignments.has(b.id)
+                && b.content_format === "reel" && (b.format_code === "F6" || b.format_code === "F7")
+                ? [{ label: "Edit draft reel", onSelect: () => {
+                  try { setEditingReel({ brief: b, form: prepareReelCopy(b) }); }
+                  catch (error) { setNotice(error instanceof Error ? error.message : "The reel could not be opened for editing."); }
+                } }] : []),
+              { label: "View brief", onSelect: () => setViewing(b) },
+              { label: "Archive", busyLabel: "Archiving…", onSelect: () => void archiveBrief(b) },
+              { label: "Delete", destructive: true, busyLabel: "Deleting…", onSelect: () => void deleteBrief(b) },
+            ] : [
               ...imageActions(b),
               ...(reelPreviews.some(p => p.client_id === clientId && p.brief_id === b.id)
                 ? [{ label: "Open motion storyboard", onSelect: () => navigate(`/clients/${clientId}/delivery/content-production-factory?tab=briefs&brief=${b.id}`) }]
                 : b.status === "in_production" || b.status === "complete"
-                ? b.media_type === "video" && b.content_format === "reel"
-                  ? [{
-                      label: "Track reel",
-                      onSelect: () => navigate(`/clients/${clientId}/delivery/content-production-factory?tab=assets&library=reel-shots&brief=${b.id}`),
-                    }]
-                  : (assignments.get(b.id) ?? []).some((assignment) => assignment.asset_id)
-                    ? [{ label: "View delivery", onSelect: () => navigate(deliveryHref()) }]
-                    : []
+                ? (assignments.get(b.id) ?? []).some((assignment) => assignment.asset_id)
+                  ? [{ label: "View delivery", onSelect: () => navigate(deliveryHref()) }]
+                  : []
                 : b.excluded_artwork_proof_id ? [] : [{ label: "Approve & build", onSelect: () => setBuilding(b) }]),
-              ...(b.media_type === "video" && b.status === "approved" && !reelPreviews.some(p => p.brief_id === b.id)
-                ? [{ label: "Start code video from brief",
-                  onSelect: () => navigate(`/clients/${clientId}/delivery/content-production-factory?tab=generation&videoBrief=${b.id}`) }]
-                : []),
               ...(b.purpose === "client" && !b.archived_at && (b.media_type === "text" || (b.media_type === "image" && b.content_format === "single" && b.visual_direction)) && b.status === "draft" && b.script && b.argument && b.body
                 ? [{ label: "Edit draft copy", onSelect: () => setEditingCopy(b) }] : []),
               ...(b.status === "draft" && b.purpose === "client" && b.media_type === "image"
                 && b.content_format === "single" && !b.archived_at && b.proof_asset_id
                 && !assignments.has(b.id)
                 ? [{ label: "Exclude proof from artwork", onSelect: () => void excludeArtwork(b) }] : []),
-              ...(b.purpose === "client" && b.status === "draft" && !b.archived_at && !assignments.has(b.id)
-                && b.media_type === "video" && b.content_format === "reel" && (b.format_code === "F6" || b.format_code === "F7")
-                ? [{ label: "Edit draft reel", onSelect: () => {
-                  try { setEditingReel({ brief: b, form: prepareReelCopy(b) }); }
-                  catch (error) { setNotice(error instanceof Error ? error.message : "The reel could not be opened for editing."); }
-                } }] : []),
               { label: "View brief", onSelect: () => setViewing(b) },
               { label: "Archive", busyLabel: "Archiving…", onSelect: () => void archiveBrief(b) },
               { label: "Delete", destructive: true, busyLabel: "Deleting…", onSelect: () => void deleteBrief(b) },

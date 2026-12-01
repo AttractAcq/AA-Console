@@ -15,7 +15,6 @@ import { formatLabel } from "../../lib/contentFormat";
 import { cn } from "../../lib/cn";
 import { RegenerateAction } from "../../components/RegenerateAction";
 import { requestOrdinaryMediaReview } from "../../lib/creativeReview";
-import { CodeVideoProjectsPanel } from "../motion/CodeVideoProjectsPanel";
 
 type Idea = Database["public"]["Tables"]["client_ideas"]["Row"];
 type Brief = Database["public"]["Tables"]["client_briefs"]["Row"];
@@ -30,6 +29,10 @@ type CampaignAsset = MediaAsset & AdCopyAsset;
 function hasAdCopy(asset: CampaignAsset): boolean {
   return [asset.ad_primary_text, asset.ad_headline, asset.ad_link_url, asset.ad_cta].some((v) => (v ?? "").trim() !== "");
 }
+
+
+/** Brief statuses that are a human approval and can render on the local video worker. */
+const LOCAL_VIDEO_STATUSES: readonly string[] = ["approved", "in_production", "complete"];
 
 export function CampaignContentPanel({ clientId, campaignId, contentCount, builtAt, contentIdeasGeneratedAt, template = null, mirrorsTemplate = null, onChanged, refreshToken, layout = "v1", routePositions, route }: {
   clientId: string;
@@ -55,7 +58,6 @@ export function CampaignContentPanel({ clientId, campaignId, contentCount, built
   const urls = useSignedPreviewPaths("client-media", assets.map((asset) =>
     asset.render_path ?? asset.storage_path));
   const [artifactPackages, setArtifactPackages] = useState<{ briefs: Map<string, string>; assets: Map<string, string>; versions: Map<string, number> }>({ briefs: new Map(), assets: new Map(), versions: new Map() });
-  const [localVideoBrief, setLocalVideoBrief] = useState<Brief | null>(null);
   const [building, setBuilding] = useState<Brief | null>(null);
   const [viewing, setViewing] = useState<Brief | null>(null);
   const [preview, setPreview] = useState<MediaAsset | null>(null);
@@ -73,7 +75,6 @@ export function CampaignContentPanel({ clientId, campaignId, contentCount, built
   const [ideaDetailId, setIdeaDetailId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [openAssetActions, setOpenAssetActions] = useState<string | null>(null);
-  const [openVideoBriefId, setOpenVideoBriefId] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -281,11 +282,14 @@ export function CampaignContentPanel({ clientId, campaignId, contentCount, built
     </div>
   );
 
+  // Every approved video brief renders on the local worker, whatever an older
+  // producer set its status to. A draft opens in the viewer to be approved
+  // first; there is no other video route to fall back to.
   const openLocalVideo = (brief: Brief) => {
     setOpenAssetActions(null);
     setIdeaDetailId(null);
-    if (brief.status !== "approved") {
-      setLocalVideoBrief(brief);
+    if (!LOCAL_VIDEO_STATUSES.includes(brief.status)) {
+      setViewing(brief);
       return;
     }
     void act(() => supabase.rpc("request_campaign_local_video_v1", {
@@ -309,16 +313,13 @@ export function CampaignContentPanel({ clientId, campaignId, contentCount, built
   };
 
   const modals = <>
-    {route && localVideoBrief && <Modal open title={`Generate video · ${localVideoBrief.title}`} onClose={() => setLocalVideoBrief(null)}>
-      <CodeVideoProjectsPanel key={localVideoBrief.id} campaignBinding={{ briefId: localVideoBrief.id, campaignId, route }} />
-    </Modal>}
     <BriefDetailModal brief={viewing} open={viewing !== null} onClose={() => setViewing(null)}
       reviewActions={route && viewing?.media_type === "video" && <>
         {viewing.status === "draft" && <button type="button" className={buttonClass}
           disabled={busy !== null} onClick={() => approveVideoBrief(viewing)}>
           {busy?.id === viewing.id ? "Approving…" : "Approve brief"}
         </button>}
-        {["approved", "in_production", "complete"].includes(viewing.status) &&
+        {LOCAL_VIDEO_STATUSES.includes(viewing.status) &&
           <button type="button" className={buttonClass} onClick={() => {
             setViewing(null);
             openLocalVideo(viewing);
@@ -384,7 +385,7 @@ export function CampaignContentPanel({ clientId, campaignId, contentCount, built
         const newest = linkedAssets[linkedAssets.length - 1];
         const open = ideaDetailId === idea.id;
         const localBrief = route && linkedBriefs.find((brief) => brief.media_type === "video"
-          && ["approved", "in_production", "complete"].includes(brief.status));
+          && LOCAL_VIDEO_STATUSES.includes(brief.status));
         const buildableBrief = linkedBriefs.find((brief) => brief.media_type !== "video"
           && (brief.status === "draft" || brief.status === "approved"));
         return <Fragment key={idea.id}><tr className="border-b border-border align-top"><td className="p-3"><button type="button" className="font-medium text-brand-strong hover:underline" aria-haspopup="dialog" onClick={() => setIdeaDetailId(idea.id)}>{idea.title}</button><span className="block text-xs text-muted-foreground">{formatLabel(idea.content_format)} · {idea.media_type}</span></td><td className="p-3">{v2Preview(newest)}</td><td className="p-3 capitalize">{newest ? `Asset · ${newest.review_status}` : linkedBriefs.length ? `Brief · ${linkedBriefs[0].status.replaceAll("_", " ")}` : `Idea · ${idea.status.replaceAll("_", " ")}`}</td><td className="p-3">{linkedBriefs[0] ? <button type="button" className={buttonClass} onClick={() => setViewing(linkedBriefs[0])}>Brief</button> : "—"}</td><td className="p-3"><button type="button" className={buttonClass} aria-haspopup="dialog" onClick={() => setOpenAssetActions(idea.id)}>Actions</button>{openAssetActions === idea.id && createPortal(<Modal open onClose={() => setOpenAssetActions(null)} title={`Actions for ${idea.title}`}><div className="flex flex-wrap gap-2"><button type="button" className={buttonClass} onClick={() => editIdea(idea)}>Edit</button>{idea.status === "draft" && <button type="button" className={buttonClass} disabled={busy !== null} onClick={() => void act(() => supabase.rpc("request_human_idea_review_v6", { p_idea_id: idea.id }), "Exact idea review requested in Approval Inbox.", { id: idea.id, action: "approve" })}>Request idea review</button>}{localBrief && <button type="button" className={buttonClass} onClick={() => openLocalVideo(localBrief)}>Generate</button>}{!localBrief && buildableBrief && <button type="button" className={buttonClass} disabled={busy !== null} onClick={() => { setOpenAssetActions(null); setBuilding(buildableBrief); }}>Generate</button>}{!localBrief && !buildableBrief && idea.status === "approved" && <button type="button" className={buttonClass} disabled={busy !== null} onClick={() => void act(() => supabase.rpc("approve_idea_and_generate_brief", { p_idea_id: idea.id }), "Brief queued.", { id: idea.id, action: "brief" })}>Brief</button>}<button type="button" className={buttonClass} disabled={busy !== null} onClick={() => void deleteIdea(idea)}>Delete idea</button></div></Modal>, document.body)}</td></tr>
@@ -505,25 +506,18 @@ export function CampaignContentPanel({ clientId, campaignId, contentCount, built
 
           {ideaBriefs.map((brief) => {
             const briefAssets = assetsByBrief.get(brief.id) ?? [];
-            const videoWorkspaceAvailable = Boolean(route && brief.media_type === "video"
-              && brief.source_idea_id
-              && ["approved", "in_production", "complete"].includes(brief.status));
+            const localVideo = Boolean(route && brief.media_type === "video"
+              && brief.source_idea_id && LOCAL_VIDEO_STATUSES.includes(brief.status));
             return <div key={brief.id} className="ml-3 space-y-2 border-l border-border pl-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs text-muted-foreground">Brief</span>
                 <button type="button" className="text-sm text-brand-strong hover:underline" onClick={() => setViewing(brief)}>{brief.title}</button>
                 <span className="text-xs text-muted-foreground">{brief.status.replace(/_/g, " ")}</span>
-                {(brief.status === "draft" || brief.status === "approved") && <button type="button" className={buttonClass} disabled={busy !== null} onClick={() => setBuilding(brief)}>Approve &amp; Build</button>}
-                {videoWorkspaceAvailable && <button type="button" className={buttonClass}
-                    aria-expanded={openVideoBriefId === brief.id}
-                    onClick={() => setOpenVideoBriefId((current) => current === brief.id ? null : brief.id)}>
-                    {openVideoBriefId === brief.id ? "Hide code video"
-                      : `${brief.status === "approved" ? "Start" : "Open"} code video for ${route} route`}
-                  </button>}
+                {brief.media_type !== "video" && (brief.status === "draft" || brief.status === "approved") && <button type="button" className={buttonClass} disabled={busy !== null} onClick={() => setBuilding(brief)}>Approve &amp; Build</button>}
+                {route && brief.media_type === "video" && brief.status === "draft" && <button type="button" className={buttonClass} onClick={() => setViewing(brief)}>Review brief</button>}
+                {localVideo && <button type="button" className={buttonClass} disabled={busy !== null}
+                    onClick={() => openLocalVideo(brief)}>{busyFor(brief.id, "approve") ? "Queueing…" : "Generate video"}</button>}
               </div>
-              {videoWorkspaceAvailable && route && openVideoBriefId === brief.id
-                && <CodeVideoProjectsPanel key={`${campaignId}:${brief.id}`}
-                  campaignBinding={{ briefId: brief.id, campaignId, route }} />}
               {briefAssets.length === 0 && brief.status === "in_production" && <p className="text-xs text-muted-foreground">Asset being produced — it appears here when it is done.</p>}
               {briefAssets.map((asset) => assetRow(asset))}
             </div>;

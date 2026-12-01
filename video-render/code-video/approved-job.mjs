@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { scenePlanFromApprovedBrief } from "./approved-brief.mjs";
+import { RENDERABLE_STATUSES, scenePlanFromApprovedBrief } from "./approved-brief.mjs";
 import { inspectRender } from "./receipt.mjs";
 import { compileTimeline } from "./timeline.mjs";
 import { storeVerifiedRender } from "./verified-file.mjs";
@@ -24,7 +24,7 @@ export async function runApprovedBriefJob({
   async function currentBrief() {
     const brief = await loadApprovedBrief(job);
     if (!brief || brief.id !== job.briefId || brief.client_id !== job.clientId
-      || brief.status !== "approved" || brief.approval_digest !== job.approvalDigest) {
+      || !RENDERABLE_STATUSES.has(brief.status) || brief.approval_digest !== job.approvalDigest) {
       throw new Error("The job's exact brief approval is no longer current.");
     }
     return brief;

@@ -2,13 +2,12 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { from, rpc, update, filters, build, videoWorkspace } = vi.hoisted(() => ({
+const { from, rpc, update, filters, build } = vi.hoisted(() => ({
   from: vi.fn(),
   rpc: vi.fn(),
   update: vi.fn(),
   filters: vi.fn(),
   build: vi.fn(),
-  videoWorkspace: vi.fn(),
 }));
 
 vi.mock("../../lib/supabase", () => ({
@@ -23,13 +22,6 @@ vi.mock("../../lib/media", () => ({ signPaths: async () => new Map() }));
 vi.mock("../../components/briefs/ApproveAndBuildModal", () => ({ ApproveAndBuildModal: (props: unknown) => { build(props); return null; } }));
 vi.mock("../../components/briefs/BriefDetailModal", () => ({ BriefDetailModal: ({ open, reviewActions }: { open: boolean; reviewActions?: import("react").ReactNode }) => open ? <div role="dialog" aria-label="Brief review">{reviewActions}</div> : null }));
 vi.mock("../../components/MediaDetailModal", () => ({ MediaDetailModal: () => null }));
-vi.mock("../motion/CodeVideoProjectsPanel", () => ({
-  CodeVideoProjectsPanel: (props: { campaignBinding: {
-    briefId: string; campaignId: string; route: string } }) => {
-    videoWorkspace(props);
-    return <section aria-label="Campaign code video workspace" />;
-  },
-}));
 
 import { CampaignContentPanel } from "./CampaignContentPanel";
 
@@ -103,26 +95,35 @@ function show(over: Partial<Parameters<typeof CampaignContentPanel>[0]> = {}) {
   /></MemoryRouter>);
 }
 
-it("opens the owning code-video workspace inside the selected campaign route", async () => {
-  briefRows = [{ ...brief, media_type: "video", status: "approved" }];
+it("queues the local worker from an approved campaign video brief", async () => {
+  briefRows = [{ ...brief, media_type: "video", content_format: "reel", status: "approved", updated_at: idea.updated_at }];
   show({ route: "organic", routePositions: [1] });
-  const start = await screen.findByRole("button", { name: "Start code video for organic route" });
-  fireEvent.click(start);
-  expect(screen.getByRole("region", { name: "Campaign code video workspace" })).toBeInTheDocument();
-  expect(videoWorkspace).toHaveBeenCalledWith({ campaignBinding: {
-    briefId: "brief-1", campaignId: "campaign-1", route: "organic",
-  } });
+  fireEvent.click(await screen.findByRole("button", { name: "Generate video" }));
+  await waitFor(() => expect(rpc).toHaveBeenCalledWith("request_campaign_local_video_v1", {
+    p_campaign_id: "campaign-1", p_brief_id: "brief-1", p_expected_updated_at: idea.updated_at,
+  }));
+  expect(screen.queryByRole("button", { name: /Approve & Build/ })).not.toBeInTheDocument();
 });
 
-it("keeps a produced campaign video inspectable after its brief advances", async () => {
-  briefRows = [{ ...brief, media_type: "video", status: "in_production" }];
-  show({ route: "paid", routePositions: [1] });
-  fireEvent.click(await screen.findByRole("button", { name: "Open code video for paid route" }));
-  expect(screen.getByRole("region", { name: "Campaign code video workspace" }))
-    .toBeInTheDocument();
-  expect(videoWorkspace).toHaveBeenCalledWith({ campaignBinding: {
-    briefId: "brief-1", campaignId: "campaign-1", route: "paid",
-  } });
+// AA-0019: a reel brief an older producer had marked complete opened the
+// dormant project panel, which failed with "could not be matched".
+for (const status of ["in_production", "complete"]) {
+  it(`queues the local worker for a ${status.replace("_", " ")} campaign video brief`, async () => {
+    briefRows = [{ ...brief, media_type: "video", content_format: "reel", status, updated_at: idea.updated_at }];
+    show({ route: "paid", routePositions: [1] });
+    fireEvent.click(await screen.findByRole("button", { name: "Generate video" }));
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("request_campaign_local_video_v1",
+      expect.objectContaining({ p_brief_id: "brief-1" })));
+    expect(screen.queryByText(/could not be matched/)).not.toBeInTheDocument();
+  });
+}
+
+it("sends a draft campaign video brief to review instead of rendering it", async () => {
+  briefRows = [{ ...brief, media_type: "video", content_format: "reel", status: "draft" }];
+  show({ route: "organic", routePositions: [1] });
+  fireEvent.click(await screen.findByRole("button", { name: "Review brief" }));
+  expect(screen.getByRole("dialog", { name: "Brief review" })).toBeInTheDocument();
+  expect(rpc).not.toHaveBeenCalledWith("request_campaign_local_video_v1", expect.anything());
 });
 
 it("loads campaign-specific ideas and the production linked to their briefs", async () => {

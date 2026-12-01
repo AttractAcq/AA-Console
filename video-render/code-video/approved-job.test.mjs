@@ -52,3 +52,11 @@ test("stops stale approvals before sending bytes or filing a review item", async
   await assert.rejects(runApprovedBriefJob(ports), /approval is no longer current/);
   assert.deepEqual(calls, ["render"]);
 });
+
+test("renders a brief that an older producer already marked complete", async () => {
+  const { brief, calls, ports } = fixture();
+  brief.status = "complete";
+  ports.loadApprovedBrief = async () => ({ ...brief });
+  await runApprovedBriefJob(ports);
+  assert.deepEqual(calls, ["render", "upload", "file"]);
+});

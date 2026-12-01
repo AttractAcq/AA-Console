@@ -85,7 +85,7 @@ describe("ApproveAndBuildModal — routing", () => {
   it("keeps unsupported video on the human route", () => {
     show({ media_type: "video" });
     expect(screen.getByRole("button", { name: /AI/ })).toBeDisabled();
-    expect(screen.getByText(/Use the local video workspace/i)).toBeInTheDocument();
+    expect(screen.getByText(/Use Generate video on the brief/i)).toBeInTheDocument();
   });
 
   it("preselects the human route for video rather than leaving it unset", () => {
@@ -96,14 +96,14 @@ describe("ApproveAndBuildModal — routing", () => {
   it.each(["F6", null])("disables the retired AI route for reel format %s", (format_code) => {
     show({ media_type: "video", content_format: "reel", format_code });
     expect(screen.getByRole("button", { name: /AI/ })).toBeDisabled();
-    expect(screen.getByText(/Use the local video workspace/i)).toBeInTheDocument();
+    expect(screen.getByText(/Use Generate video on the brief/i)).toBeInTheDocument();
     expect(rpc).not.toHaveBeenCalledWith("build_brief_with_ai", expect.anything());
   });
 
   it("keeps a later-phase reel on the human route", () => {
     show({ media_type: "video", content_format: "reel", format_code: "F5" });
     expect(screen.getByRole("button", { name: /AI/ })).toBeDisabled();
-    expect(screen.getByText(/Use the local video workspace/i)).toBeInTheDocument();
+    expect(screen.getByText(/Use Generate video on the brief/i)).toBeInTheDocument();
   });
 
   it("cannot be talked into an AI build for video by clicking the disabled card", async () => {

@@ -48895,6 +48895,10 @@ export type Database = {
         Args: { p_version_id: string }
         Returns: string
       }
+      request_local_video_v1: {
+        Args: { p_brief_id: string; p_expected_updated_at: string }
+        Returns: string
+      }
       request_message_template_review_v6: {
         Args: { p_consent_basis: string; p_version_id: string }
         Returns: string
