@@ -224,15 +224,12 @@ describe("handOffToSlot", () => {
     expect(args.p_to_stage).toBe("copywriting");
   });
 
-  it("is called with 'editing' by video_build and nothing else", () => {
+  it("is called without 'editing' by creative_build", () => {
     /**
      * A call-site test, because the unit tests above pass the stage in
-     * themselves and so cannot catch the caller passing the wrong one — which
-     * is the regression that matters. video_build makes footage; only
-     * video_edit makes a video.
+     * themselves and so cannot catch the caller passing the wrong one.
      */
     const callers = {
-      "../agents/video_build/index.ts": "editing",
       "../agents/creative_build/index.ts": null,
     } as const;
 

@@ -130,34 +130,23 @@ jobs:
       - run: npm run build
 
   video-render:
-    name: Video renderer (brand build and test)
+    name: Local video worker (test and smoke render)
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: video-render
+        working-directory: video-render/code-video
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: video-render/package-lock.json
+          cache-dependency-path: video-render/code-video/package-lock.json
+      # Kokoro runs on the CPU; skip onnxruntime-node's CUDA download.
       - run: npm ci
-      - run: npm test
-      - run: npx tsc -p tsconfig.json
-      - run: node scripts/export-brand-schema.mjs --check
-      - run: node scripts/export-brand-fixture.mjs --check
-      - run: node scripts/export-v2-fixture.mjs --check
-      - run: node scripts/export-ir-schema.mjs --check
-      - name: Build both shared code-video profiles
-        working-directory: video-render/code-video
         env:
-          # Kokoro runs on the CPU; skip onnxruntime-node's CUDA download.
           ONNXRUNTIME_NODE_INSTALL_CUDA: skip
-        run: |
-          npm ci
-          npm test
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
-          npx playwright install --with-deps chromium --only-shell
-          node smoke.mjs
+      - run: npm test
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npx playwright install --with-deps chromium --only-shell
+      - run: node smoke.mjs

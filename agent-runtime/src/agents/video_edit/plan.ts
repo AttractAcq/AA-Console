@@ -26,7 +26,11 @@ import {
 } from "./edl.js";
 import { captionLayout } from "./render.js";
 import type { BriefForEdit } from "./handoff.js";
-import { exactFirstCaption } from "../brief/shots.js";
+
+/** The exact first caption a brief's hook names, if it names one. */
+export function exactFirstCaption(hook: string): string | null {
+  return /\bfirst\s+(?:caption|line)\b[^\n:"“]{0,40}:\s*["“]([^"”]+)["”]/i.exec(hook)?.[1]?.trim() ?? null;
+}
 
 export const SUBMIT_TOOL_NAME = "submit_edit_plan";
 

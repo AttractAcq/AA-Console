@@ -10,6 +10,7 @@ import { resolve } from "node:path";
 import { loadVideoRenderContext } from "../video/local-theme.js";
 import { makeVideoCritic } from "../video/critic.js";
 import { runVideoReviseJob } from "../agents/video_revise/index.js";
+import { runVslStoryboardJob } from "../agents/vsl_storyboard/index.js";
 import { pathToFileURL } from "node:url";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RuntimeConfig } from "../config.js";
@@ -30,12 +31,7 @@ import { runLandingPageJob } from "../agents/landing_page/index.js";
 import { runMetricsIngestJob } from "../agents/metrics_ingest/index.js";
 import { runReportingJob } from "../agents/reporting/index.js";
 import { runCreativeBuildJob } from "../agents/creative_build/index.js";
-import { runVideoEditJob } from "../agents/video_edit/index.js";
 import { runSourceVideoEditJob } from "../agents/source_video_edit/index.js";
-import { runMotionDesignJob } from "../agents/motion_design/index.js";
-import { runVideoScriptJob } from "../agents/video_script/index.js";
-import { runVideoAudioJob } from "../agents/video_audio/index.js";
-import { runVideoRenderJob } from "../agents/video_render/index.js";
 import { runVideoRepurposeJob } from "../agents/video_repurpose/index.js";
 import { runRepurposeClipJob } from "../agents/video_repurpose/clip-job.js";
 import { runIdeaSelectJob } from "../agents/idea_select/index.js";
@@ -146,6 +142,8 @@ const RUNNERS: Record<string, JobRunner> = {
   lead_magnet_build: runLeadMagnetBuildJob,
   landing_page: runLandingPageJob,
   video_revise: runVideoReviseJob,
+  // Motion Design: a VSL request becomes a 16:9 storyboard brief.
+  vsl_storyboard: runVslStoryboardJob,
   // The page, and then the thing standing on it.
   sales_agent: runSalesAgentJob,
   // The orchestrator's planning half; the executing half is SQL.
@@ -159,27 +157,9 @@ const RUNNERS: Record<string, JobRunner> = {
   reporting: runReportingJob,
   // A brief becomes an asset, or a brief reaches a person.
   creative_build: runCreativeBuildJob,
-  // Generated reels. Opening stills are an image build on creative_build.
-  // Older briefs and queued retries still use this job key.
-  video_build: async () => ({
-    ok: false,
-    retryable: false,
-    failureMessage: "Legacy video production is retired. Start a local video project from the approved brief.",
-  }),
-  // The cut. video_build's assembly.ts hands a reel to a person; this is
-  // the other half. A model writes the edit decision list, code validates
-  // it against the clips and the brief's own claims, ffmpeg renders it.
-  video_edit: runVideoEditJob,
+  // The cut. A model writes the edit decision list, code validates it
+  // against the clips and the brief's own claims, ffmpeg renders it.
   source_video_edit: runSourceVideoEditJob,
-  motion_design: runMotionDesignJob,
-  // New code-rendered route. Its database agent stays paused until source
-  // rechecks, renderer compile, review and staged deployment are ready.
-  video_script: runVideoScriptJob,
-  // Paused by default. Each accepted storyboard queues one exact-scene job.
-  video_audio: runVideoAudioJob,
-  // Paused registry row; requires the exact Lambda deployment and hosted
-  // candidate migration before a worker can claim it.
-  video_render: runVideoRenderJob,
   video_repurpose_insights: runVideoRepurposeJob,
   repurpose_clip_extract: runRepurposeClipJob,
   idea_select: runIdeaSelectJob,

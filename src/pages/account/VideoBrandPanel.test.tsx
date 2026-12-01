@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,7 +9,7 @@ vi.mock("../../lib/supabase", () => ({
   }) },
 }));
 
-import { VideoBrandPanel } from "./VideoBrandPanel";
+import { VideoBrandPanel, VOICE_OPTIONS } from "./VideoBrandPanel";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -18,34 +18,30 @@ beforeEach(() => {
 });
 
 describe("Video brand settings", () => {
-  it("shows the recorded AA palette and a readable caption contrast", async () => {
-    render(<VideoBrandPanel clientId="client-1" />);
-    expect(await screen.findByText(/primary: #142B23/)).toBeInTheDocument();
-    expect(screen.getByText(/Caption contrast:/)).toBeInTheDocument();
+  it("offers every worker voice", () => {
+    expect(VOICE_OPTIONS).toHaveLength(11);
+    expect(VOICE_OPTIONS[0]).toEqual({ value: "af_heart", label: "American woman, warm and natural (default) (af_heart)" });
   });
 
-  it("rejects unknown or invalid override values before saving", async () => {
+  it("shows the chosen narrator and flags one the worker does not have", async () => {
+    maybeSingle.mockResolvedValue({ data: { narrator_voice_id: "bm_george", video_rulebook_notes: null }, error: null });
+    const { unmount } = render(<VideoBrandPanel clientId="client-1" />);
+    expect(await screen.findByText(/Narrator: British man, authoritative/)).toBeInTheDocument();
+    unmount();
+    maybeSingle.mockResolvedValue({ data: { narrator_voice_id: "eleven-123", video_rulebook_notes: null }, error: null });
+    render(<VideoBrandPanel clientId="client-1" />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/eleven-123/);
+  });
+
+  it("saves the narrator voice and rules", async () => {
     const user = userEvent.setup();
     render(<VideoBrandPanel clientId="client-1" />);
     await user.click(await screen.findByRole("button", { name: "Edit video brand" }));
-    const editor = screen.getByRole("textbox", { name: /Video token overrides/ });
-    fireEvent.change(editor, { target: { value: '{"colours":{"primary":"blue"}}' } });
-    await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText(/Invalid video tokens at colours.primary/)).toBeInTheDocument();
-    expect(upsert).not.toHaveBeenCalled();
-  });
-
-  it("saves only validated overrides and the narrator selection", async () => {
-    const user = userEvent.setup();
-    render(<VideoBrandPanel clientId="client-1" />);
-    await user.click(await screen.findByRole("button", { name: "Edit video brand" }));
-    fireEvent.change(screen.getByRole("textbox", { name: /Video token overrides/ }),
-      { target: { value: '{"colours":{"primary":"#123456"}}' } });
-    await user.type(screen.getByRole("textbox", { name: /Narrator voice ID/ }), "voice-1");
+    await user.selectOptions(screen.getByRole("combobox", { name: /Narrator voice/ }), "am_michael");
+    await user.type(screen.getByRole("textbox", { name: /Additional visual rules/ }), "Never show prices");
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(upsert).toHaveBeenCalledWith({
-      client_id: "client-1", video_tokens: { colours: { primary: "#123456" } },
-      narrator_voice_id: "voice-1", video_rulebook_notes: null,
+      client_id: "client-1", narrator_voice_id: "am_michael", video_rulebook_notes: "Never show prices",
     }, { onConflict: "client_id" }));
   });
 });

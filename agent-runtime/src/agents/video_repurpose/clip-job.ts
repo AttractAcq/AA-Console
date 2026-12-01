@@ -10,7 +10,6 @@ import { appendEvent } from "../../queue.js";
 import { PRIVATE_OBJECT_CACHE_CONTROL_SECONDS } from "../../storage/signed-url-policy.js";
 import { probeDurationSec } from "../video_edit/media.js";
 import { hasAudioStream } from "../source_video_edit/transcript.js";
-import { motionCapability } from "../motion_design/render.js";
 import { extractRepurposeClip } from "./clip.js";
 
 type Request = { id: string; derivative_id: string; source_asset_id: string;
@@ -44,7 +43,7 @@ export async function runRepurposeClipJob(sb: SupabaseClient, _config: RuntimeCo
   if (startError) return { ok: false, retryable: false, failureMessage: startError.message };
   const work = await mkdtemp(join(tmpdir(), "repurpose-clip-"));
   try {
-    const capability = await motionCapability();
+    const capability = await ffmpegCapability();
     if (capability) throw new Error(capability);
     const sourcePath = source.render_path || source.storage_path;
     const { data: file, error: downloadError } = await sb.storage.from("client-media").download(sourcePath);
@@ -77,4 +76,16 @@ export async function runRepurposeClipJob(sb: SupabaseClient, _config: RuntimeCo
     await appendEvent(sb, job.id, `Clip extraction failed: ${message}`, "error");
     return { ok: false, retryable: false, failureMessage: message };
   } finally { await rm(work, { recursive: true, force: true }); }
+}
+
+/** Whether this host can encode the clip: FFmpeg with libx264. */
+async function ffmpegCapability(): Promise<string | null> {
+  const { execFile } = await import("node:child_process");
+  const { promisify } = await import("node:util");
+  try {
+    const { stdout } = await promisify(execFile)("ffmpeg", ["-hide_banner", "-encoders"], { timeout: 20_000 });
+    return /\blibx264\b/.test(stdout) ? null : "Clip extraction needs FFmpeg with libx264.";
+  } catch {
+    return "FFmpeg is unavailable for clip extraction.";
+  }
 }

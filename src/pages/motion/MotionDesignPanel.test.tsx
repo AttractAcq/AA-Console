@@ -1,78 +1,102 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
-import { expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { rpc, scenario } = vi.hoisted(() => ({
-  rpc: vi.fn(async () => ({ data: "project-1", error: null })),
-  scenario: { projects: [] as Record<string, unknown>[], briefs: [] as Record<string, unknown>[],
-    acceptedCuts: [] as Record<string, unknown>[] },
+const { from, rpc, update } = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn(), update: vi.fn() }));
+vi.mock("../../lib/supabase", () => ({ supabase: { from, rpc } }));
+vi.mock("react-router-dom", () => ({ useParams: () => ({ clientId: "client-1" }) }));
+vi.mock("../../lib/useSignedPreviewPaths", () => ({
+  useSignedPreviewPaths: () => new Map([["client-1/vsl.mp4", "https://example.test/vsl.mp4"]]),
 }));
-vi.mock("../../lib/media", () => ({ signPaths: async () => new Map() }));
-vi.mock("../../lib/supabase", () => ({ supabase: {
-  rpc,
-  from: (table: string) => { const chain = { select: () => chain, eq: () => chain,
-    order: () => chain, limit: () => chain, in: () => chain, not: () => chain,
-    maybeSingle: async () => ({ data: table === "agents" ? { paused: true } : null, error: null }),
-    then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data:
-      table === "motion_design_projects" ? scenario.projects
-        : table === "client_briefs" ? scenario.briefs
-          : table === "motion_render_candidates" ? scenario.acceptedCuts : [],
-      error: null }).then(resolve) }; return chain; },
-} }));
-vi.mock("react-router-dom", async (original) => ({
-  ...(await original<typeof import("react-router-dom")>()),
-  useParams: () => ({ clientId: "client-1" }),
+vi.mock("../../components/video/VideoRevisions", () => ({
+  VideoRevisions: ({ assetId }: { assetId: string }) => <p>revisions:{assetId}</p>,
 }));
 
 import { MotionDesignPanel } from "./MotionDesignPanel";
 
-it("queues a hero motion video from its own client page", async () => {
-  scenario.projects = []; scenario.briefs = []; rpc.mockClear();
-  render(<MemoryRouter><MotionDesignPanel /></MemoryRouter>);
-  await userEvent.type(screen.getByRole("textbox", { name: "Prompt" }),
-    "A calm animated hero introducing our client growth process.");
-  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Motion use" }), "hero");
-  await userEvent.click(screen.getByRole("button", { name: "Generate video" }));
-  expect(rpc).toHaveBeenCalledWith("request_motion_design", {
-    p_client_id: "client-1", p_prompt: "A calm animated hero introducing our client growth process.",
-    p_preset: "hero", p_aspect: "horizontal", p_duration_sec: 8,
-    // A first request revises nothing, so the key is left out rather than
-    // set to the null the function defaults to anyway.
-    p_brand_mode: "on_brand",
+type Tables = Record<string, unknown[]>;
+
+/** A query builder that resolves to the rows for its table, whatever the filters. */
+function serve(tables: Tables) {
+  from.mockImplementation((table: string) => {
+    const result = Promise.resolve({ data: tables[table] ?? [], error: null });
+    const query: Record<string, unknown> = {
+      select: () => query, eq: () => query, in: () => query, order: () => query,
+      limit: () => result, then: result.then.bind(result),
+      update: (patch: unknown) => { update(table, patch); return query; },
+      maybeSingle: () => Promise.resolve({ data: { id: "brief-1" }, error: null }),
+    };
+    return query;
   });
+}
+
+const request = (over: Record<string, unknown> = {}) => ({
+  id: "vsl-1", prompt: "Sell the scope sheet to builders who lose weekends to quotes.",
+  target_seconds: 60, status: "written", brief_id: "brief-1", error: null, created_at: "2026-12-01T10:00:00Z", ...over,
+});
+const brief = (status: string) => ({ id: "brief-1", title: "The scope sheet VSL", status,
+  updated_at: "2026-12-01T10:05:00Z", body: "## Storyboard\n\n1. Hook" });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  rpc.mockResolvedValue({ data: "id", error: null });
 });
 
-it("sends an exact accepted motion cut to the normal approval gate", async () => {
-  scenario.projects = [{ id: "motion-1", prompt: "A short motion explainer for our service.",
-    preset: "explainer", aspect: "horizontal", duration_sec: 8, brand_mode: "on_brand",
-    status: "completed", scene_plan: { scenes: [] }, render_path: "client-1/motion.mp4",
-    poster_path: null, error: null, revision_of: null, created_at: "2026-10-10" }];
-  scenario.briefs = [{ id: "brief-1", title: "Approved explainer brief" }];
-  scenario.acceptedCuts = [{ project_id: "motion-1", render_path: "client-1/motion.mp4",
-    accepted_at: "2026-10-10", brand_qa: "pass", claim_qa: "pass",
-    accepted_request_id: "review-1", accepted_content_hash: "hash-1" }];
-  rpc.mockClear();
-  render(<MemoryRouter><MotionDesignPanel /></MemoryRouter>);
-  await userEvent.selectOptions(await screen.findByRole("combobox", {
-    name: "Attach explainer motion design" }), "brief-1");
-  await userEvent.click(screen.getByRole("button", { name: "Send to approvals" }));
-  expect(rpc).toHaveBeenCalledWith("attach_motion_design", {
-    p_project_id: "motion-1", p_brief_id: "brief-1",
+describe("Motion Design VSLs", () => {
+  it("requests a VSL from a prompt and a length", async () => {
+    serve({ vsl_requests: [] });
+    const user = userEvent.setup();
+    render(<MotionDesignPanel />);
+    expect(await screen.findByText("No VSLs yet for this client.")).toBeInTheDocument();
+    const write = screen.getByRole("button", { name: "Write storyboard" });
+    expect(write).toBeDisabled();
+    await user.type(screen.getByRole("textbox", { name: /What should this VSL do/ }), "A ninety second VSL for the scope sheet offer.");
+    await user.selectOptions(screen.getByRole("combobox", { name: /Length/ }), "90");
+    await user.click(write);
+    expect(rpc).toHaveBeenCalledWith("request_vsl_v1", {
+      p_client_id: "client-1", p_prompt: "A ninety second VSL for the scope sheet offer.", p_target_seconds: 90,
+    });
+    expect(await screen.findByRole("status")).toHaveTextContent(/VSL requested/);
   });
-});
 
-it("holds a completed project whose cut has not been accepted", async () => {
-  scenario.projects = [{ id: "motion-2", prompt: "A motion explainer awaiting review.",
-    preset: "explainer", aspect: "horizontal", duration_sec: 8,
-    brand_mode: "on_brand", status: "completed", scene_plan: null,
-    render_path: "client-1/unreviewed.mp4", poster_path: null, error: null,
-    revision_of: null, created_at: "2026-10-10" }];
-  scenario.briefs = [];
-  scenario.acceptedCuts = [];
-  rpc.mockClear();
-  render(<MemoryRouter><MotionDesignPanel /></MemoryRouter>);
-  expect(await screen.findByText(/Accept this exact cut in Renders/)).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Send to approvals" })).toBeDisabled();
-  expect(rpc).not.toHaveBeenCalledWith("attach_motion_design", expect.anything());
+  it("shows a storyboard for approval and approves only that exact draft", async () => {
+    serve({ vsl_requests: [request()], client_briefs: [brief("draft")] });
+    const user = userEvent.setup();
+    render(<MotionDesignPanel />);
+    expect(await screen.findByText("The scope sheet VSL")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Render VSL" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "View storyboard" }));
+    expect(screen.getByText("Storyboard")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Approve storyboard" }));
+    await waitFor(() => expect(update).toHaveBeenCalledWith("client_briefs", { status: "approved" }));
+  });
+
+  it("renders an approved VSL and shows the cut with its revisions", async () => {
+    serve({
+      vsl_requests: [request()], client_briefs: [brief("approved")],
+      client_media_assets: [{ id: "asset-1", brief_id: "brief-1", render_path: "client-1/vsl.mp4",
+        review_status: "pending", created_at: "2026-12-01T11:00:00Z" }],
+      agent_jobs: [{ input_id: "brief-1", status: "completed", error: null, created_at: "2026-12-01T10:30:00Z" }],
+    });
+    const user = userEvent.setup();
+    render(<MotionDesignPanel />);
+    const video = await screen.findByLabelText("The scope sheet VSL video");
+    expect(video).toHaveAttribute("src", "https://example.test/vsl.mp4");
+    expect(screen.getByText("revisions:asset-1")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Render again" }));
+    expect(rpc).toHaveBeenCalledWith("request_local_video_v1", {
+      p_brief_id: "brief-1", p_expected_updated_at: "2026-12-01T10:05:00Z",
+    });
+  });
+
+  it("says why a storyboard failed and holds the render button while one runs", async () => {
+    serve({ vsl_requests: [request({ status: "failed", brief_id: null, error: "The storyboard did not meet the contract." })] });
+    const { unmount } = render(<MotionDesignPanel />);
+    expect(await screen.findByText("The storyboard did not meet the contract.")).toBeInTheDocument();
+    unmount();
+    serve({ vsl_requests: [request()], client_briefs: [brief("approved")],
+      agent_jobs: [{ input_id: "brief-1", status: "running", error: null, created_at: "2026-12-01T10:30:00Z" }] });
+    render(<MotionDesignPanel />);
+    expect(await screen.findByRole("button", { name: "Rendering…" })).toBeDisabled();
+  });
 });

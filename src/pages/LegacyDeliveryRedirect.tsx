@@ -23,7 +23,7 @@ const retiredTabs: Record<string, Record<string, string | null>> = {
  * work went.
  *
  * Whatever query the old link carried is kept and normally wins over the
- * default in the map, so `media?tab=reel-shots` opens the reel shots library.
+ * default in the map, so `media?tab=video-library` opens the video library.
  * Retired tab IDs are translated to their current destinations. Strategy is
  * another exception because its old `view=v1/v2` meant a model version,
  * while Intelligence OS uses `view=strategy` for its section.

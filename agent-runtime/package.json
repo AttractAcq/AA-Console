@@ -9,16 +9,13 @@
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc -p tsconfig.build.json && mkdir -p dist/video && cp src/video/catalogue.md dist/video/catalogue.md",
+    "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run",
-    "eval:video": "tsx src/eval/video.ts",
-    "eval:video:summary": "tsx src/eval/video-summary.ts"
+    "test": "vitest run"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.123.0",
-    "@remotion/lambda": "4.0.545",
     "@supabase/supabase-js": "^2.107.0",
     "ajv": "^8.20.0",
     "dejavu-fonts-ttf": "^2.37.3",

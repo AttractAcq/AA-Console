@@ -150,19 +150,6 @@ describe("ApprovalsPanel — review controls stay intact", () => {
     await userEvent.click(screen.getAllByRole("button", { name: "Request review" })[1]);
     expect(requestOrdinaryMediaReview).toHaveBeenCalledWith("client-1", "carousel-1");
   });
-
-  it("links a finished reel back to its production history", async () => {
-    fetchClientAssets.mockImplementation(async (_clientId: string, opts?: { mediaType?: string; reviewStatus?: string }) =>
-      opts?.reviewStatus === "pending" && opts?.mediaType === "video"
-        ? [textAsset({ id: "reel-1", media_type: "video", content_format: "reel", title: "Launch reel",
-          render_path: "client-1/reels/cut.mp4" })] : [],
-    );
-    render(<MemoryRouter><ApprovalsPanel /></MemoryRouter>);
-    await userEvent.setup().click(screen.getByRole("button", { name: "Video" }));
-    expect(await screen.findByRole("link", { name: "Production history" })).toHaveAttribute(
-      "href", "/clients/client-1/delivery/content-production-factory?tab=reel-shots&brief=brief-1",
-    );
-  });
 });
 
 describe("an asset the engine's own queue owns", () => {

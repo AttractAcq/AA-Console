@@ -15,8 +15,6 @@ import { formatFilters, formatLabel } from "../../lib/contentFormat";
 import { platformLabel } from "../../lib/postPlatform";
 import type { FormatFilterId } from "../../lib/contentFormat";
 import { FormModal } from "../../components/forms/FormModal";
-import { FacelessReelStoryboard, type ReelPreview } from "../motion/FacelessReelStoryboard";
-import { prepareReelCopy } from "./reelBriefCopy";
 import { revisedBriefBody } from "./textBriefCopy";
 import { ContentJourney } from "../../components/ContentJourney";
 
@@ -78,8 +76,6 @@ export function BriefsPanel({ stage = "brief", showJourney = true }: { stage?: "
   const [imageAttempts, setImageAttempts] = useState<ImageAttempt[]>([]);
   const [building, setBuilding] = useState<Brief | null>(null);
   const [editingCopy, setEditingCopy] = useState<Brief | null>(null);
-  const [reelPreviews, setReelPreviews] = useState<ReelPreview[]>([]);
-  const [editingReel, setEditingReel] = useState<{ brief: Brief; form: ReturnType<typeof prepareReelCopy> } | null>(null);
   const [viewing, setViewing] = useState<Brief | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   /** The brief whose delete or archive is running, so its menu disables. */
@@ -127,11 +123,6 @@ export function BriefsPanel({ stage = "brief", showJourney = true }: { stage?: "
         if (!assignment.brief_id) continue;
         byBrief.set(assignment.brief_id, [...(byBrief.get(assignment.brief_id) ?? []), assignment]);
       }
-      if (rows.some(b => b.media_type === "video" && b.content_format === "reel")) {
-        const result = await supabase.from("faceless_reel_previews_v1").select("*").eq("client_id",clientId);
-        if (result.error) throw result.error;
-        setReelPreviews(result.data ?? []);
-      } else setReelPreviews([]);
       setBriefs(rows);
       setImageAttempts([]);
       if (rows.some(b => b.excluded_artwork_proof_id)) {
@@ -286,16 +277,13 @@ export function BriefsPanel({ stage = "brief", showJourney = true }: { stage?: "
     return `/clients/${clientId}/delivery/content-production-factory?tab=create`;
   }
 
-  const pilot = reelPreviews.find(p => p.client_id === clientId && p.brief_id === focusedBrief);
-  const pilotBrief = briefs.find(b => b.id === pilot?.brief_id);
   if (loadError) return <div role="alert"><p>{loadError}</p><button type="button" onClick={() => void refresh()}>Retry</button></div>;
 
   return (
     <div>
       {showJourney && <ContentJourney clientId={clientId} current={stage} briefId={focusedBrief} />}
-      {pilot && pilotBrief && <FacelessReelStoryboard key={pilot.brief_id} preview={pilot} briefRef={pilotBrief.brief_ref} updatedAt={pilotBrief.updated_at} reload={refresh} />}
-      {stage === "create" && !pilot && <p className="mb-4 text-sm text-muted-foreground">
-        Choose a brief to create with AI or assign to a person. Track generated reels in Media → Reel shots and returned footage in Edit / Repurpose.
+      {stage === "create" && <p className="mb-4 text-sm text-muted-foreground">
+        Choose a brief to create with AI or assign to a person. Rendered videos land in Media → Video Library and returned footage in Edit / Repurpose.
       </p>}
       <AgentActivityBar inFlight={inFlight} failures={recentFailures} />
 
@@ -372,20 +360,12 @@ export function BriefsPanel({ stage = "brief", showJourney = true }: { stage?: "
                 ? [{ label: "Assign to a person", onSelect: () => setBuilding(b) }] : []),
               ...((assignments.get(b.id) ?? []).some((assignment) => assignment.asset_id)
                 ? [{ label: "View delivery", onSelect: () => navigate(deliveryHref()) }] : []),
-              ...(b.purpose === "client" && b.status === "draft" && !b.archived_at && !assignments.has(b.id)
-                && b.content_format === "reel" && (b.format_code === "F6" || b.format_code === "F7")
-                ? [{ label: "Edit draft reel", onSelect: () => {
-                  try { setEditingReel({ brief: b, form: prepareReelCopy(b) }); }
-                  catch (error) { setNotice(error instanceof Error ? error.message : "The reel could not be opened for editing."); }
-                } }] : []),
               { label: "View brief", onSelect: () => setViewing(b) },
               { label: "Archive", busyLabel: "Archiving…", onSelect: () => void archiveBrief(b) },
               { label: "Delete", destructive: true, busyLabel: "Deleting…", onSelect: () => void deleteBrief(b) },
             ] : [
               ...imageActions(b),
-              ...(reelPreviews.some(p => p.client_id === clientId && p.brief_id === b.id)
-                ? [{ label: "Open motion storyboard", onSelect: () => navigate(`/clients/${clientId}/delivery/content-production-factory?tab=briefs&brief=${b.id}`) }]
-                : b.status === "in_production" || b.status === "complete"
+              ...(b.status === "in_production" || b.status === "complete"
                 ? (assignments.get(b.id) ?? []).some((assignment) => assignment.asset_id)
                   ? [{ label: "View delivery", onSelect: () => navigate(deliveryHref()) }]
                   : []
@@ -403,28 +383,6 @@ export function BriefsPanel({ stage = "brief", showJourney = true }: { stage?: "
           />,
         ])}
       />
-
-      {editingReel && <FormModal open title="Edit draft reel" submitLabel="Save reel brief"
-        fields={editingReel.form.fields} initialValues={editingReel.form.initialValues}
-        onClose={() => setEditingReel(null)}
-        onSubmit={async values => {
-          if (!clientId) throw new Error("Select a client before editing.");
-          const { data: brand, error: brandError } = await supabase.from("client_brand_profiles")
-            .select("never_do, colour_primary, colour_secondary, colour_accent, colour_background, colour_text")
-            .eq("client_id", clientId).maybeSingle();
-          if (brandError) throw new Error(brandError.message);
-          const palette = brand ? [brand.colour_primary, brand.colour_secondary, brand.colour_accent,
-            brand.colour_background, brand.colour_text].filter((colour): colour is string => !!colour) : null;
-          const patch = editingReel.form.revision(values, brand?.never_do ?? "", palette);
-          const { data, error } = await supabase.from("client_briefs").update(patch)
-            .eq("client_id", clientId).eq("id", editingReel.brief.id).eq("updated_at", editingReel.brief.updated_at)
-            .eq("purpose", "client").eq("media_type", "video").eq("content_format", "reel")
-            .eq("status", "draft").is("archived_at", null).select("id").maybeSingle();
-          if (error) throw new Error(error.message);
-          if (!data) throw new Error("The reel changed or is unavailable for editing. Refresh before saving.");
-        }}
-        onSaved={() => { setNotice("Reel brief saved."); void refresh(); }}
-      />}
 
       {editingCopy && <FormModal
         open title="Edit draft copy" submitLabel="Save brief"

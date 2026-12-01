@@ -64,7 +64,8 @@ export const SCENE_TEMPLATE_IDS = Object.keys(SCENE_TEMPLATES) as SceneTemplate[
 export const TRANSITIONS = ["cut", "slide_left", "slide_up", "mask_wipe", "zoom_through", "whip", "fade"] as const;
 export const SFX = ["none", "whoosh", "pop", "click", "tick", "riser", "impact", "swoosh_up", "ding"] as const;
 export const MUSIC_MOODS = ["uplifting", "confident", "calm", "urgent", "warm", "playful", "dramatic", "minimal"] as const;
-export const ASPECTS = ["9:16", "4:5", "1:1", "16:9"] as const;
+/** Social video is 9:16; a VSL (Motion Design) is 16:9. Nothing else renders. */
+export const ASPECTS = ["9:16", "16:9"] as const;
 
 export interface StoryboardScene {
   purpose: (typeof SCENE_PURPOSES)[number];
@@ -116,8 +117,8 @@ const obj = (properties: Record<string, unknown>, description?: string) => ({
 export const STORYBOARD_SCHEMA = obj(
   {
     version: { type: "integer", enum: [STORYBOARD_VERSION], description: "Always 1." },
-    aspect: en(ASPECTS, "Frame shape. Reels, Stories and TikTok are 9:16; feed posts 4:5 or 1:1; YouTube and VSLs 16:9."),
-    target_seconds: { type: "number", description: "Planned length in seconds. Reels 15–45, Stories 10–30, feed video 15–60." },
+    aspect: en(ASPECTS, "Frame shape. Every social video is 9:16; a VSL is 16:9."),
+    target_seconds: { type: "number", description: "Planned length in seconds. Reels 15–45, Stories 10–30, feed video 15–60, VSLs 20–120." },
     voice: obj({
       mode: en(["voiceover", "captions_only"], "voiceover: a narrator reads each scene's line. captions_only: no voice; the words on screen carry it."),
       pace: en(["calm", "natural", "brisk"], "Reading pace. Brisk suits hooks and short social; calm suits care, finance, premium."),
@@ -176,8 +177,13 @@ export interface StoryboardContext {
   sourceText: string;
   /** Cleared proof, the only source a quote or proof photo may cite. */
   proof: ProofRecord[];
-  /** The idea's placement, which bounds the length. */
+  /** The idea's placement, which bounds the length; "vsl" for a Motion Design VSL. */
   contentFormat: string;
+}
+
+/** The format a stored storyboard is checked as: a 16:9 storyboard is a VSL. */
+export function storyboardFormat(contentFormat: string | null | undefined, aspect: string | null | undefined): string {
+  return aspect === "16:9" ? "vsl" : contentFormat ?? "single";
 }
 
 /** Every way this storyboard breaks the contract, as lines the model can act on. */
@@ -192,19 +198,20 @@ export function storyboardProblems(sb: Storyboard, ctx: StoryboardContext): stri
   if (scenes.length < MIN_SCENES || scenes.length > MAX_SCENES) {
     p.push(`The storyboard has ${scenes.length} scenes; it needs ${MIN_SCENES}–${MAX_SCENES}.`);
   }
-  const [lo, hi] = ctx.contentFormat === "story" ? [6, 30] : ctx.contentFormat === "reel" ? [8, 60] : [8, 90];
+  const vsl = ctx.contentFormat === "vsl";
+  const [lo, hi] = ctx.contentFormat === "story" ? [6, 30] : ctx.contentFormat === "reel" ? [8, 60] : vsl ? [20, 120] : [8, 90];
   if (!(sb.target_seconds >= lo && sb.target_seconds <= hi)) {
     p.push(`target_seconds is ${sb.target_seconds}; a ${ctx.contentFormat} runs ${lo}–${hi} seconds.`);
   }
   if (!(sb.music?.bpm >= 70 && sb.music?.bpm <= 150)) p.push(`music.bpm is ${sb.music?.bpm}; use 70–150.`);
-  if ((ctx.contentFormat === "reel" || ctx.contentFormat === "story") && sb.aspect !== "9:16") {
-    p.push(`A ${ctx.contentFormat} is 9:16, not ${sb.aspect}.`);
-  }
+  if (vsl && sb.aspect !== "16:9") p.push(`A VSL is 16:9, not ${sb.aspect}.`);
+  if (!vsl && sb.aspect !== "9:16") p.push(`Social video is 9:16, not ${sb.aspect}.`);
 
   const first = scenes[0];
   const last = scenes.at(-1);
   if (first && first.purpose !== "hook") p.push("Scene 1 must be the hook.");
-  if (first && first.seconds > 3.5) p.push(`The hook runs ${first.seconds}s; keep it within 3.5s so it lands before the thumb moves.`);
+  const hookMax = vsl ? 6 : 3.5;
+  if (first && first.seconds > hookMax) p.push(`The hook runs ${first.seconds}s; keep it within ${hookMax}s so it lands before attention moves.`);
   if (first && first.transition_in !== "cut") p.push("Scene 1 must arrive on a cut.");
   if (last && (last.purpose !== "cta" || last.template !== "logo_end_card")) {
     p.push("The last scene must be the CTA on a logo_end_card.");

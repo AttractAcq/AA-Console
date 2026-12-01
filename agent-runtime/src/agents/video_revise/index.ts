@@ -20,6 +20,7 @@ import {
   SCENE_TEMPLATES,
   STORYBOARD_SCHEMA,
   storyboardColumns,
+  storyboardFormat,
   storyboardProblems,
   type Storyboard,
 } from "../brief/storyboard.js";
@@ -45,7 +46,7 @@ export function commentList(comments: RevisionComment[], timings: SceneTiming[])
   }).join("\n");
 }
 
-export const REVISE_SYSTEM = `You revise the storyboard of a short social video after a person reviewed the rendered video and left comments. A motion designer re-renders exactly what you return.
+export const REVISE_SYSTEM = `You revise the storyboard of a video, a 9:16 social video or a 16:9 VSL, after a person reviewed the rendered video and left comments. A motion designer re-renders exactly what you return. Keep its aspect.
 
 Do what the comments ask, and nothing else:
 - Change only the scenes, words and settings the comments are about. Every other scene comes back exactly as it was.
@@ -125,7 +126,7 @@ ${commentList(comments, timings)}
 
 Call ${reviseTool.name} once.`;
 
-  const ctx = { sourceText: prompt, proof, contentFormat: (brief.content_format as string) ?? "reel" };
+  const ctx = { sourceText: prompt, proof, contentFormat: storyboardFormat(brief.content_format as string | null, previous.aspect) };
   await appendEvent(sb, job.id, `Revising "${brief.title}" from ${comments.length} comment${comments.length === 1 ? "" : "s"}.`);
   let result;
   try {

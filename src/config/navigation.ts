@@ -204,7 +204,6 @@ const legacyClientNavGroups: NavNode[] = [
         tabs: [
           { id: "image-library", label: "Image Library" },
           { id: "video-library", label: "Video Library" },
-          { id: "reel-shots", label: "Reel shots" },
           { id: "copy-library", label: "Copy Library" },
           { id: "story-library", label: "Story Library" },
           { id: "carousel-library", label: "Carousel Library" },
@@ -381,7 +380,7 @@ export const legacyDeliveryNodes = (legacyClientNavGroups[0]?.children ?? []).fi
  * page that took over its work, with the tab that matches where it landed.
  *
  * A legacy query survives the redirect and wins over the default here, so
- * `media?tab=reel-shots` still opens the reel shots library — Assets keeps
+ * `media?tab=video-library` still opens the video library — Assets keeps
  * v1's tab ids for exactly that reason.
  */
 export const legacyDeliveryRedirects: Record<string, string> = {
@@ -572,8 +571,7 @@ export const clientDeliverySections: { id: string; label?: string; children: Nav
   { id: "secondary", label: "Secondary Flow", children: [
     moduleNode("website-studio"), moduleNode("sales-os"), moduleNode("lead-magnet-studio"),
     { ...legacyUtility("motion-design"), capability: "expanding", tabs: [
-      { id: "brief", label: "Brief" }, { id: "scenes", label: "Scenes" },
-      { id: "renders", label: "Renders" },
+      { id: "vsl", label: "VSLs" },
     ] },
   ] },
   { id: "end", children: [moduleNode("attribution-os"), legacyUtility("archive")] },
