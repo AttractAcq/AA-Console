@@ -129,19 +129,31 @@ ${renderProof(proof, { held: 0 })}
 ${identityWriterBlock(identity)}`;
 
   await appendEvent(sb, job.id, `Writing a ${request.target_seconds}s VSL storyboard: "${title}".`);
-  const result = await runStoryboardBrief({
-    sb, runtime, agent, job, deadlineAt,
-    idea: { id: ideaId, title, body: request.prompt, content_format: "single", target_platform: null },
-    contextPrompt,
-    usableProof: proof,
-    pinnedProofId: null,
-    brandNeverDo: brand?.never_do ?? null,
-    selectionGate: async () => null,
-    persistedBriefId,
-    handOff,
-    slotPlatform: null,
-    vsl: { targetSeconds: request.target_seconds },
-  });
-  if (!result.ok && !result.retryable) await fail(result.failureMessage ?? "The VSL storyboard could not be written.");
+  let result: JobResult;
+  try {
+    result = await runStoryboardBrief({
+      sb, runtime, agent, job, deadlineAt,
+      idea: { id: ideaId, title, body: request.prompt, content_format: "single", target_platform: null },
+      contextPrompt,
+      usableProof: proof,
+      pinnedProofId: null,
+      brandNeverDo: brand?.never_do ?? null,
+      selectionGate: async () => null,
+      persistedBriefId,
+      handOff,
+      slotPlatform: null,
+      vsl: { targetSeconds: request.target_seconds },
+    });
+  } catch (error) {
+    // The queue retries a thrown job. On its last attempt the request is
+    // marked failed, so the Console stops showing it as being written.
+    const message = error instanceof Error ? error.message : String(error);
+    if (job.attempts >= job.max_attempts) await fail(message);
+    else await sb.from("vsl_requests").update({ error: message, updated_at: new Date().toISOString() }).eq("id", request.id);
+    throw error;
+  }
+  if (!result.ok && (!result.retryable || job.attempts >= job.max_attempts)) {
+    await fail(result.failureMessage ?? "The VSL storyboard could not be written.");
+  }
   return result;
 }
