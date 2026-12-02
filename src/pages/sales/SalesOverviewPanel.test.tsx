@@ -156,6 +156,44 @@ it("links a sales agent built from Campaign Factory to that campaign", async () 
   }));
 });
 
+describe("finishing a campaign's sales agent", () => {
+  const openActions = async () => {
+    await userEvent.click(await screen.findByRole("button", { name: "Actions" }));
+    return screen.getByRole("dialog", { name: /Actions for/ });
+  };
+
+  it("names what stops public-use review instead of offering it, for a built draft with no page", async () => {
+    show([built({ status: "draft", page_id: null })], [], [], "campaign-1");
+    const dialog = await openActions();
+    expect(within(dialog).queryByRole("button", { name: "Request public-use review" })).not.toBeInTheDocument();
+    expect(within(dialog).getByText(/Attach the page it answers on first/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Attach page" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Go live" })).toBeDisabled();
+  });
+
+  it("puts a built agent with a page live from the campaign", async () => {
+    show([built({ status: "draft" })], [], [], "campaign-1");
+    const dialog = await openActions();
+    expect(within(dialog).getByText(/Put it live first/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Go live" }));
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ status: "live" }));
+  });
+
+  it("offers public-use review once the agent is live on a page", async () => {
+    show([built({ status: "live" })], [], [], "campaign-1");
+    const dialog = await openActions();
+    expect(within(dialog).getByRole("button", { name: "Request public-use review" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Retire" })).toBeInTheDocument();
+  });
+
+  it("does not offer to move an approved agent to another page", async () => {
+    show([built({ approved_at: "2026-09-15T12:00:00Z", approved_request_id: "r-1" })], [], [], "campaign-1");
+    const dialog = await openActions();
+    expect(within(dialog).queryByRole("button", { name: /Attach page|Change page/ })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Revoke approval" })).toBeInTheDocument();
+  });
+});
+
 it("shows only agents linked to the campaign with their build and approval state", async () => {
   show([built(), built({ id: "sa-2", name: "Other campaign agent" })], [], [], "campaign-1");
   expect(await screen.findByText("Consult Qualifier")).toBeInTheDocument();

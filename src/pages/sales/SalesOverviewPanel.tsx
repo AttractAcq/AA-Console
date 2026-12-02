@@ -15,7 +15,7 @@ import { ArchivedDmReturnsPanel } from "./ArchivedDmReturnsPanel";
 import { ArchiveAction } from "../../components/ArchiveAction";
 import { GenerateWithAIDialog } from "../../components/forms/GenerateWithAIDialog";
 import { cn } from "../../lib/cn";
-import { liveStateOf, sinceLabel, STATE_TONE } from "./liveState";
+import { liveStateOf, publicUseBlocker, sinceLabel, STATE_TONE } from "./liveState";
 import {
   fetchSalesAgentReturnPacket, resolveSalesAgentReturn,
   type SalesAgentReturnPacket,
@@ -96,6 +96,7 @@ export function SalesOverviewPanel({ campaignId, campaignName }: { campaignId?: 
   const [briefRole, setBriefRole] = useState("inbound_qualifier");
   const [actionsAgentId, setActionsAgentId] = useState<string | null>(null);
   const [editingAgent, setEditingAgent] = useState<SalesAgent | null>(null);
+  const [pagingAgent, setPagingAgent] = useState<SalesAgent | null>(null);
   const [buildingAgent, setBuildingAgent] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ kind: "approve" | "revoke"; agent: SalesAgent } | null>(
@@ -221,6 +222,15 @@ export function SalesOverviewPanel({ campaignId, campaignName }: { campaignId?: 
     );
   };
 
+  const pageField: FieldDef = {
+    name: "page_id",
+    label: "Page it lives on",
+    kind: "select",
+    options: [
+      { value: "", label: "Not attached to a page yet" },
+      ...pages.map((p) => ({ value: p.id, label: p.title })),
+    ],
+  };
   const fields: FieldDef[] = [
     { name: "name", label: "Agent name", kind: "text", required: true },
     {
@@ -239,15 +249,7 @@ export function SalesOverviewPanel({ campaignId, campaignName }: { campaignId?: 
       required: true,
       hint: "It is built from this plus your offer strategy, ICP, brand voice and whatever proof is cleared for use.",
     },
-    {
-      name: "page_id",
-      label: "Page it lives on",
-      kind: "select",
-      options: [
-        { value: "", label: "Not attached to a page yet" },
-        ...pages.map((p) => ({ value: p.id, label: p.title })),
-      ],
-    },
+    pageField,
   ];
 
   return (
@@ -285,10 +287,19 @@ export function SalesOverviewPanel({ campaignId, campaignName }: { campaignId?: 
                 {actionsAgentId === agent.id && <Modal open title={`Actions for ${agent.name}`} onClose={() => setActionsAgentId(null)}>
                   <div className="flex flex-wrap gap-2">
                     {agent.built_at && <Button onClick={() => { setActionsAgentId(null); setOpenId(agent.id); }}>Open agent</Button>}
-                    {agent.built_at && <Button disabled={busy} onClick={() => {
+                    {agent.built_at && !agent.approved_at && <Button onClick={() => { setActionsAgentId(null); setPagingAgent(agent); }}>
+                      {agent.page_id ? "Change page" : "Attach page"}
+                    </Button>}
+                    {agent.built_at && (agent.status !== "live"
+                      ? <Button disabled={busy || !agent.page_id} onClick={() => { setActionsAgentId(null); void setStatus(agent, "live"); }}>Go live</Button>
+                      : <Button disabled={busy} onClick={() => { setActionsAgentId(null); void setStatus(agent, "retired"); }}>Retire</Button>)}
+                    {agent.built_at && (agent.approved_at || !publicUseBlocker(agent)) && <Button disabled={busy} onClick={() => {
                       setActionsAgentId(null);
                       setConfirm({ kind: agent.approved_at ? "revoke" : "approve", agent });
                     }}>{agent.approved_at ? "Revoke approval" : "Request public-use review"}</Button>}
+                    {agent.built_at && !agent.approved_at && publicUseBlocker(agent) && <p className="w-full text-xs text-muted-foreground">
+                      Public-use review: {publicUseBlocker(agent)}
+                    </p>}
                     {!agent.built_at && !["queued", "running"].includes(builds[agent.id]?.status ?? "") && <>
                       <Button onClick={() => { setActionsAgentId(null); setEditingAgent(agent); }}>Edit draft</Button>
                       <Button disabled={busy || !clientId} onClick={async () => {
@@ -441,7 +452,12 @@ export function SalesOverviewPanel({ campaignId, campaignName }: { campaignId?: 
                         <button
                           type="button"
                           disabled={busy}
-                          onClick={() => setConfirm({ kind: "approve", agent: a })}
+                          title={publicUseBlocker(a) ?? undefined}
+                          onClick={() => {
+                            const blocker = publicUseBlocker(a);
+                            if (blocker) { setNotice(`"${a.name}" can't go to public-use review yet. ${blocker}`); return; }
+                            setConfirm({ kind: "approve", agent: a });
+                          }}
                           className="rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           Request public-use review
@@ -482,17 +498,41 @@ export function SalesOverviewPanel({ campaignId, campaignName }: { campaignId?: 
         fields={[
           { name: "name", label: "Name", kind: "text", required: true },
           { name: "purpose", label: "Purpose", kind: "textarea", required: true },
+          pageField,
         ]}
-        initialValues={editingAgent ? { name: editingAgent.name, purpose: editingAgent.purpose } : undefined}
+        initialValues={editingAgent ? { name: editingAgent.name, purpose: editingAgent.purpose, page_id: editingAgent.page_id ?? "" } : undefined}
         onSubmit={async (values) => {
           if (!clientId || !editingAgent) throw new Error("No sales agent selected.");
           const { data, error } = await supabase.from("client_sales_agents").update({
             name: String(values.name).trim(), purpose: String(values.purpose).trim(),
+            page_id: (values.page_id as string) || null,
           }).eq("client_id", clientId).eq("id", editingAgent.id).is("built_at", null).select("id").maybeSingle();
           if (error) throw new Error(error.message);
           if (!data) throw new Error("This draft is no longer available to edit.");
         }}
         onSaved={() => { setEditingAgent(null); void refresh(); }}
+      />
+
+      {/* A built agent answers on one page, and the public-use review is bound
+          to it, so the page can change only until that approval. */}
+      <FormModal
+        open={pagingAgent !== null}
+        onClose={() => setPagingAgent(null)}
+        title={pagingAgent?.page_id ? "Change the page this agent answers on" : "Attach the page this agent answers on"}
+        submitLabel="Save page"
+        fields={[{ ...pageField, required: true }]}
+        initialValues={pagingAgent ? { page_id: pagingAgent.page_id ?? "" } : undefined}
+        onSubmit={async (values) => {
+          if (!clientId || !pagingAgent) throw new Error("No sales agent selected.");
+          const pageId = (values.page_id as string) || null;
+          if (!pageId) throw new Error("Choose a page.");
+          const { data, error } = await supabase.from("client_sales_agents").update({
+            page_id: pageId, updated_at: new Date().toISOString(),
+          }).eq("client_id", clientId).eq("id", pagingAgent.id).is("approved_at", null).select("id").maybeSingle();
+          if (error) throw new Error(error.message);
+          if (!data) throw new Error("This agent is approved for public use; revoke the approval before moving it.");
+        }}
+        onSaved={() => { setPagingAgent(null); setNotice("Page attached."); void refresh(); }}
       />
 
       <FormModal
@@ -657,7 +697,9 @@ export function SalesOverviewPanel({ campaignId, campaignName }: { campaignId?: 
                         type="button"
                         disabled={busy}
                         onClick={() => {
+                          const blocker = publicUseBlocker(open);
                           setOpenId(null);
+                          if (blocker) { setNotice(`"${open.name}" can't go to public-use review yet. ${blocker}`); return; }
                           setConfirm({ kind: "approve", agent: open });
                         }}
                         className="rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
