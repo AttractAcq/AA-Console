@@ -16,12 +16,18 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { hardBudget, OUTPUT_TOKEN_LIMIT, requireDirectModelAccess, strictUsageUsd } from "../orchestration/hard-budget.js";
 import { estimateCostUsd, type TokenUsage } from "../usage/cost.js";
 
-import { missingStrictObjectClosures, unsupportedStrictKeywords } from "./schema.js";
+import { conformToSchema, missingStrictObjectClosures, unsupportedStrictKeywords } from "./schema.js";
 
 export interface SubmitToolSpec {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
+  /**
+   * Default true. A schema too large for strict mode ("The compiled grammar is
+   * too large") goes out non-strict; the loop then conforms every submission
+   * to the schema in code and sends shape errors back like any other check.
+   */
+  strict?: boolean;
 }
 
 export interface AgentLoopOptions {
@@ -154,14 +160,15 @@ export async function runAgentLoop(options: AgentLoopOptions): Promise<AgentLoop
   // Checked before the request, because the API's refusal names a keyword and
   // not the agent that carries it — and because retrying sends exactly the
   // same schema. Failing here says which agent, which property, and what to do.
-  const unsupported = unsupportedStrictKeywords(submitTool.inputSchema);
+  const strict = submitTool.strict !== false;
+  const unsupported = strict ? unsupportedStrictKeywords(submitTool.inputSchema) : [];
   if (unsupported.length > 0) {
     throw new ProviderError(
       `The ${submitTool.name} schema uses ${unsupported.join(", ")}, which the API rejects for strict tools. Enforce the constraint in code after the model answers instead.`,
       false,
     );
   }
-  const openObjects = missingStrictObjectClosures(submitTool.inputSchema);
+  const openObjects = strict ? missingStrictObjectClosures(submitTool.inputSchema) : [];
   if (openObjects.length > 0) {
     throw new ProviderError(
       `The ${submitTool.name} strict schema needs additionalProperties: false at ${openObjects.join(", ")}.`,
@@ -176,7 +183,8 @@ export async function runAgentLoop(options: AgentLoopOptions): Promise<AgentLoop
       input_schema: submitTool.inputSchema as Anthropic.Messages.Tool.InputSchema,
       // Guarantees the arguments validate against the schema, so the
       // persistence layer never has to defend against a malformed payload.
-      strict: true,
+      // A non-strict tool gets the same guarantee from conformToSchema below.
+      strict,
     } as Anthropic.Messages.ToolUnion,
   ];
 
@@ -278,8 +286,16 @@ export async function runAgentLoop(options: AgentLoopOptions): Promise<AgentLoop
         block.type === "tool_use" && block.name === submitTool.name,
     );
     if (submitCall) {
-      const submitted = submitCall.input as Record<string, unknown>;
-      const rejection = options.validate?.(submitted) ?? null;
+      let submitted = submitCall.input as Record<string, unknown>;
+      let shapeProblems: string[] = [];
+      if (!strict) {
+        const conformed = conformToSchema(submitTool.inputSchema, submitted);
+        submitted = conformed.value as Record<string, unknown>;
+        shapeProblems = conformed.problems;
+      }
+      const checked = options.validate?.(submitted) ?? null;
+      const rejection = [shapeProblems.length ? shapeProblems.slice(0, 12).map((p) => `- ${p}`).join("\n") : null, checked]
+        .filter(Boolean).join("\n") || null;
       // The caller re-checks whatever comes back, so returning a submission
       // that still fails after the last round is safe: it is refused there.
       if (!rejection || validationRounds >= (options.maxValidationRounds ?? 2)) {

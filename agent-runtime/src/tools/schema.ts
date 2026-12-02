@@ -124,3 +124,75 @@ export function missingStrictRequired(schema: unknown, path = ""): string[] {
   }
   return found;
 }
+
+// ---------------------------------------------------------------------------
+// Conforming a non-strict submission
+// ---------------------------------------------------------------------------
+//
+// Some schemas are too large for strict mode: the API compiles a strict
+// schema into a grammar and refuses one that would be too big ("The compiled
+// grammar is too large"). Those tools go out non-strict, so the shape is no
+// longer guaranteed. conformToSchema restores the guarantee in code: it fills
+// what was left out with the schema's "unused" value (empty string, empty
+// array, false), drops properties the schema does not know, and reports every
+// wrong type or out-of-enum value so the model can fix it.
+
+interface SchemaNode {
+  type?: string;
+  enum?: unknown[];
+  properties?: Record<string, SchemaNode>;
+  items?: SchemaNode;
+}
+
+/** The value a missing field takes: what the strict schema would call "not used". */
+function emptyFor(node: SchemaNode): unknown {
+  if (node.enum) return node.enum.includes("") ? "" : node.enum[0];
+  switch (node.type) {
+    case "string": return "";
+    case "array": return [];
+    case "boolean": return false;
+    case "object": return conformToSchema(node, {}).value;
+    default: return null;
+  }
+}
+
+export function conformToSchema(schema: unknown, input: unknown, path = ""): { value: unknown; problems: string[] } {
+  const node = (schema ?? {}) as SchemaNode;
+  const at = path || "the submission";
+  const problems: string[] = [];
+  if (node.type === "object" && node.properties) {
+    if (input === undefined || input === null) return { value: emptyFor(node), problems };
+    if (typeof input !== "object" || Array.isArray(input)) return { value: emptyFor(node), problems: [`${at} must be an object.`] };
+    const out: Record<string, unknown> = {};
+    for (const [key, child] of Object.entries(node.properties)) {
+      const raw = (input as Record<string, unknown>)[key];
+      if (raw === undefined || raw === null) { out[key] = emptyFor(child); continue; }
+      const r = conformToSchema(child, raw, path ? `${path}.${key}` : key);
+      out[key] = r.value;
+      problems.push(...r.problems);
+    }
+    return { value: out, problems };
+  }
+  if (node.type === "array") {
+    if (input === undefined || input === null) return { value: [], problems };
+    if (!Array.isArray(input)) return { value: [], problems: [`${at} must be a list.`] };
+    const out = input.map((item, i) => {
+      const r = conformToSchema(node.items, item, `${at}[${i}]`);
+      problems.push(...r.problems);
+      return r.value;
+    });
+    return { value: out, problems };
+  }
+  if (node.enum) {
+    if (!node.enum.includes(input)) return { value: emptyFor(node), problems: [`${at} is ${JSON.stringify(input)}; use one of ${node.enum.map((v) => JSON.stringify(v)).join(", ")}.`] };
+    return { value: input, problems };
+  }
+  if (node.type === "string") return typeof input === "string" ? { value: input, problems } : { value: "", problems: [`${at} must be text.`] };
+  if (node.type === "boolean") return typeof input === "boolean" ? { value: input, problems } : { value: false, problems: [`${at} must be true or false.`] };
+  if (node.type === "number" || node.type === "integer") {
+    return typeof input === "number" && Number.isFinite(input) && (node.type === "number" || Number.isInteger(input))
+      ? { value: input, problems }
+      : { value: 0, problems: [`${at} must be a ${node.type === "integer" ? "whole number" : "number"}.`] };
+  }
+  return { value: input, problems };
+}

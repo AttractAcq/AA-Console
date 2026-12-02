@@ -3,8 +3,7 @@ import {
   unsupportedStrictKeywords,
   missingStrictObjectClosures,
   missingStrictRequired,
-  UNSUPPORTED_STRICT_KEYWORDS,
-} from "./schema.js";
+  UNSUPPORTED_STRICT_KEYWORDS, conformToSchema } from "./schema.js";
 
 describe("missingStrictObjectClosures", () => {
   it("finds every object without an explicit closed schema", () => {
@@ -185,5 +184,36 @@ describe("missingStrictRequired", () => {
         additionalProperties: false,
       }),
     ).toEqual(["background"]);
+  });
+});
+
+describe("conformToSchema", () => {
+  const schema = {
+    type: "object",
+    properties: {
+      title: { type: "string" },
+      layout: { type: "string", enum: ["grid", "list"] },
+      tag: { type: "string", enum: ["a", "b", ""] },
+      featured: { type: "boolean" },
+      items: { type: "array", items: { type: "object", properties: { name: { type: "string" }, n: { type: "integer" } } } },
+      nested: { type: "object", properties: { label: { type: "string" }, points: { type: "array", items: { type: "string" } } } },
+    },
+  };
+
+  it("fills what was left out with the unused value and drops what the schema does not know", () => {
+    expect(conformToSchema(schema, { title: "Hi", extra: "x" })).toEqual({
+      value: { title: "Hi", layout: "grid", tag: "", featured: false, items: [], nested: { label: "", points: [] } },
+      problems: [],
+    });
+  });
+
+  it("reports wrong types and values by path, so the model can fix them", () => {
+    const { problems } = conformToSchema(schema, { title: 4, layout: "masonry", items: [{ name: "a", n: 1.5 }], nested: "no" });
+    expect(problems).toEqual([
+      "title must be text.",
+      'layout is "masonry"; use one of "grid", "list".',
+      "items[0].n must be a whole number.",
+      "nested must be an object.",
+    ]);
   });
 });
