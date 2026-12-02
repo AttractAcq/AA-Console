@@ -170,6 +170,9 @@ export async function runLandingPageJob(
   const submitTool = {
     name: "submit_page",
     description: "Submit the finished page. Call this exactly once (again only if a submission is sent back).",
+    // Twenty sections, every field required, compile to a grammar the API
+    // refuses in strict mode. The loop conforms the submission in code instead.
+    strict: false,
     inputSchema: {
       type: "object",
       properties: {
