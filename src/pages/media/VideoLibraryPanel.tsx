@@ -40,7 +40,7 @@ export function VideoLibraryPanel() {
           Open editing work
         </button>
       </p>}
-      <MediaLibrary mediaType="video" />
+      <MediaLibrary mediaType="video" contentFormat="any" />
     </div>
   );
 }
