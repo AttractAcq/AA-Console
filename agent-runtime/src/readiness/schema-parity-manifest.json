@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "migrationSourceDigest": "71bea08ec821f9846b6697ca5a1f1e86679d8a076fcc62042b152fee7ab34162",
+  "migrationSourceDigest": "706ae634692fda7c841f83f0dfe868d44a4d4bf0335de1830e4de1e0842fa80a",
   "generatedTypesSha256": "f518da793b06ecc8d3c85e89ae359a499731e45523587d5af84456f05a6a1b87",
   "generatedSchemaBodySha256": "53520136e188685c2675d9d0c08af1ee8fa29cda5f58afdeb3e4bdcc84ccc1c5",
   "localMigrations": [
@@ -5211,6 +5211,13 @@
       "filename": "20261201120000_727_retire_old_video_and_vsl.sql",
       "sha256": "d188da0c0c3bc786c27a5f78a8b91325329352b26839901ca212abe05306e104",
       "trimmedMd5": "0d58f847055b70812de4a532ca659f23"
+    },
+    {
+      "version": "20261202090000",
+      "name": "728_revision_keeps_previous_storyboard",
+      "filename": "20261202090000_728_revision_keeps_previous_storyboard.sql",
+      "sha256": "236422a061c4258d37410600669dfaa04c3235366f353f87158a79346ae4d7e4",
+      "trimmedMd5": "9b850798459d731af66ff37adfadd0b0"
     }
   ],
   "historySql": "select version,name,\n  coalesce(cardinality(statements),0)::integer as statement_count,\n  md5(array_to_string(statements,chr(10))) as stored_sql_md5,\n  case when cardinality(statements)=1 then md5(rtrim(statements[1],' ' || chr(10) || chr(13) || chr(9))) else null end as single_statement_trimmed_md5\n  from supabase_migrations.schema_migrations order by version",
