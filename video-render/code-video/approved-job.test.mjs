@@ -86,7 +86,7 @@ test("renders a storyboard brief as motion graphics with the client's theme", as
   assert.equal(sentAudio, "RIFF");
   assert.deepEqual(sentPlan.theme, theme);
   assert.equal(sentPlan.images["PRF-1"], "data:image/webp;base64,AAAA");
-  // The MP4, then its scene timings beside it.
+  // Its scene timings, then the MP4.
   assert.deepEqual(calls, ["render", "upload", "upload", "file"]);
 });
 
@@ -138,8 +138,57 @@ test("a retry checks the stored MP4 against the length its own attempt recorded"
   // An earlier attempt rendered 45s; this attempt's QA made it 40s.
   assert.deepEqual(await storedTimeline(sidecar(JSON.stringify({ version: 1, seconds: 45 })), "k.mp4", timeline),
     { ...timeline, totalFrames: 1350 });
-  // No sidecar, or an unreadable one: this attempt's own timeline.
-  assert.equal(await storedTimeline(sidecar(null), "k.mp4", timeline), timeline);
-  assert.equal(await storedTimeline(sidecar("not json"), "k.mp4", timeline), timeline);
-  assert.equal(await storedTimeline(sidecar(JSON.stringify({ seconds: -1 })), "k.mp4", timeline), timeline);
+  // No sidecar, or an unreadable one: nothing recorded.
+  assert.equal(await storedTimeline(sidecar(null), "k.mp4", timeline), null);
+  assert.equal(await storedTimeline(sidecar("not json"), "k.mp4", timeline), null);
+  assert.equal(await storedTimeline(sidecar(JSON.stringify({ seconds: -1 })), "k.mp4", timeline), null);
+});
+
+const STORY_ONE = { version: 1, aspect: "9:16", voice: { mode: "voiceover", pace: "brisk" }, captions: "word_highlight",
+  scenes: [{ purpose: "hook", template: "kinetic_type", seconds: 2, headline: "Hook", voiceover: "A hook line." },
+    { purpose: "cta", template: "logo_end_card", seconds: 2, headline: "Book a call.", voiceover: "" }] };
+const silentVoice = async () => ({ audio: new Float32Array(12_000), sampling_rate: 24_000 });
+
+/** A bucket that keeps each key apart, so a test can see what was stored, in what order. */
+function keyedBucket(initial = {}) {
+  const objects = new Map(Object.entries(initial));
+  const log = [];
+  return {
+    objects, log,
+    async download(key) { return objects.has(key) ? { data: new Blob([objects.get(key)]) } : { error: { statusCode: "404" } }; },
+    async upload(key, data) { log.push(`upload ${key.endsWith(".timeline.json") ? "timings" : "mp4"}`); objects.set(key, data); return {}; },
+    async remove(keys) { for (const key of keys) { log.push("remove mp4"); objects.delete(key); } return {}; },
+  };
+}
+
+test("a story render stores its timings before its MP4", async () => {
+  const { brief, ports } = fixture();
+  const bucket = keyedBucket();
+  ports.loadApprovedBrief = async () => ({ ...brief, video_storyboard: STORY_ONE });
+  await runApprovedBriefJob({ ...ports, bucket, speak: silentVoice });
+  assert.deepEqual(bucket.log, ["upload timings", "upload mp4"]);
+});
+
+test("a story MP4 an attempt stored without timings is cleared and rendered again", async () => {
+  const { brief, calls, ports } = fixture();
+  const key = `${job.clientId}/video/approved-briefs/${job.briefId}/${job.approvalDigest}/${job.profile}.mp4`;
+  // An earlier attempt uploaded its MP4 and died before recording timings.
+  const bucket = keyedBucket({ [key]: Buffer.from("orphaned render") });
+  ports.loadApprovedBrief = async () => ({ ...brief, video_storyboard: STORY_ONE });
+  const result = await runApprovedBriefJob({ ...ports, bucket, speak: silentVoice });
+  assert.deepEqual(bucket.log, ["remove mp4", "upload timings", "upload mp4"]);
+  assert.ok(calls.includes("render"));
+  assert.equal(bucket.objects.get(key).toString(), "mock render");
+  assert.equal(result.key, key);
+});
+
+test("a story MP4 with its timings is reused, not rendered again", async () => {
+  const { brief, calls, ports } = fixture();
+  const key = `${job.clientId}/video/approved-briefs/${job.briefId}/${job.approvalDigest}/${job.profile}.mp4`;
+  const bucket = keyedBucket({ [key]: bytes, [`${key}.timeline.json`]: JSON.stringify({ version: 1, seconds: 4 }) });
+  ports.loadApprovedBrief = async () => ({ ...brief, video_storyboard: STORY_ONE });
+  await runApprovedBriefJob({ ...ports, bucket, speak: silentVoice });
+  assert.deepEqual(bucket.log, []);
+  assert.ok(!calls.includes("render"));
+  assert.ok(calls.includes("probe"));
 });

@@ -27,13 +27,23 @@ const sha256 = /^[\da-f]{64}$/i;
 export async function storedTimeline(bucket, key, timeline) {
   try {
     const stored = await bucket.download(`${key}.timeline.json`);
-    if (!stored?.data || stored.error) return timeline;
+    if (!stored?.data || stored.error) return null;
     const seconds = Number(JSON.parse(await stored.data.text())?.seconds);
-    if (!Number.isFinite(seconds) || seconds <= 0) return timeline;
+    if (!Number.isFinite(seconds) || seconds <= 0) return null;
     return { ...timeline, totalFrames: Math.round(seconds * timeline.fps) };
   } catch {
-    return timeline;
+    return null;
   }
+}
+
+/** The scene timings stored beside a story render, written before the MP4. */
+function sceneSidecar(timeline, qa) {
+  return {
+    version: 1,
+    seconds: timeline.totalFrames / timeline.fps,
+    scenes: timeline.scenes.map((s) => ({ scene: s.index + 1, start: s.start / timeline.fps, end: s.end / timeline.fps, headline: s.headline })),
+    qa,
+  };
 }
 
 export async function runApprovedBriefJob({
@@ -100,14 +110,27 @@ export async function runApprovedBriefJob({
   const dir = await mkdtemp(join(tmpdir(), "aa-approved-video-"));
   try {
     const output = join(dir, "candidate.mp4");
-    const existing = await bucket.download(key);
+    let existing = await bucket.download(key);
     let receipt;
+    // A story render's timings are stored before its MP4, so a story MP4 with
+    // no timings is one an attempt uploaded and then died before recording
+    // (renders stored before that order changed). Nothing filed it: filing
+    // comes last. It cannot be checked against this attempt's timeline (the
+    // QA critic is a model and may adjust differently) and the key is
+    // write-once, so remove it and render again rather than fail for good.
+    const recorded = motion && existing.data && !existing.error
+      ? await storedTimeline(bucket, key, timeline)
+      : null;
+    if (motion && existing.data && !existing.error && !recorded) {
+      const removed = await bucket.remove([key]);
+      if (removed?.error) throw new Error("Could not clear an unrecorded earlier render.", { cause: removed.error });
+      existing = { error: { statusCode: "404" } };
+    }
     if (existing.data && !existing.error) {
       // A retry finds the MP4 an earlier attempt stored. Check it against the
-      // timings that attempt saved beside it: this attempt's timeline can
-      // differ, because the QA critic is a model and may adjust differently.
+      // timings that attempt saved beside it.
       await writeFile(output, Buffer.from(await existing.data.arrayBuffer()), { mode: 0o600 });
-      receipt = await probe(output, await storedTimeline(bucket, key, timeline), motion);
+      receipt = await probe(output, recorded ?? timeline, motion);
     } else {
       const status = String(existing.error?.statusCode ?? "");
       if (status !== "404") {
@@ -119,19 +142,15 @@ export async function runApprovedBriefJob({
       const audio = motion ? await writeSoundtrack(join(dir, "soundtrack.wav"), mixSoundtrack(timeline, narration)) : undefined;
       ({ receipt } = await render({ plan, profile: job.profile, output, audio }));
       await currentBrief();
-      await storeVerifiedRender({ bucket, key, bytes: await readFile(output), receipt });
       if (motion) {
         // When each scene starts, so a reviewer's "at 0:12" maps to a scene,
-        // and what automatic QA changed.
-        const sidecar = {
-          version: 1,
-          seconds: timeline.totalFrames / timeline.fps,
-          scenes: timeline.scenes.map((s) => ({ scene: s.index + 1, start: s.start / timeline.fps, end: s.end / timeline.fps, headline: s.headline })),
-          qa,
-        };
+        // and what automatic QA changed. Stored before the MP4, so every
+        // stored story MP4 has the timings a retry checks it against.
+        const sidecar = sceneSidecar(timeline, qa);
         const upload = await bucket.upload(`${key}.timeline.json`, Buffer.from(JSON.stringify(sidecar)), { contentType: "application/json", upsert: true });
         if (upload?.error) throw new Error("Could not store the render's scene timings.", { cause: upload.error });
       }
+      await storeVerifiedRender({ bucket, key, bytes: await readFile(output), receipt });
     }
     await currentBrief();
     return await fileForReview({ job, key, receipt });
