@@ -155,3 +155,48 @@ describe('exact idea sources in a production brief', () => {
     expect(prompt).toContain('No gradients');
   });
 });
+
+describe('video ideas become motion-graphics storyboards', () => {
+  it('writes, reviews and stores a storyboard on the storyboard model', async () => {
+    const { CAMERA_ROLL } = await import('./storyboard.test.js');
+    const writer = { submitted: { title: 'Camera Roll Rescue', hook: 'Storage almost full.', premise: 'Your proof is on your phone.',
+      argument: 'Hook, problem, mechanism, offer, CTA.', proof: 'None on file.', visual_direction: 'Fast, punchy.',
+      channel_intent: 'Muted Reels feed', production_notes: 'None', storyboard: CAMERA_ROLL },
+      usage: { inputTokens: 10, outputTokens: 20, costUsd: 0.01 } };
+    const reviewer = { submitted: { verdict: 'approve', notes: 'Approved as written.', storyboard: CAMERA_ROLL },
+      usage: { inputTokens: 5, outputTokens: 5, costUsd: 0.005 } };
+    model.mockReset();
+    model.mockResolvedValueOnce(writer).mockResolvedValueOnce(reviewer);
+    const db = database({ idea: { media_type: 'video', content_format: 'reel', title: 'Your phone is nearly full' } });
+    const runtime = { ...config, model: 'claude-opus-5', videoStoryboardModel: 'claude-opus-5-5' } as RuntimeConfig;
+    const result = await runBriefJob(db.sb, runtime, agent, job, Date.now() + 60_000);
+    expect(result.ok).toBe(true);
+    expect(model).toHaveBeenCalledTimes(2);
+    for (const call of model.mock.calls) {
+      expect(call[0]).toMatchObject({ model: 'claude-opus-5-5', effort: 'high' });
+      expect(typeof call[0].validate).toBe('function');
+    }
+    expect(model.mock.calls[1]?.[0]?.prompt).toContain('THE STORYBOARD TO REVIEW');
+    const row = db.saved()!;
+    expect(row.video_storyboard).toEqual(CAMERA_ROLL);
+    expect(row.production_method).toBe('code_video');
+    expect(row.frame_count).toBe(5);
+    expect(String(row.script).split('\n')).toHaveLength(5);
+    expect(row.call_to_action).toBe('Grab the scope sheet on WhatsApp');
+    expect(String(row.body)).toContain('## Storyboard');
+    expect(String(row.body)).not.toMatch(/Higgsfield|motion_preset|ai_generated/);
+  });
+
+  it('keeps the writer storyboard when the reviewer returns one that fails the checks', async () => {
+    const { CAMERA_ROLL } = await import('./storyboard.test.js');
+    const broken = { ...CAMERA_ROLL, scenes: CAMERA_ROLL.scenes.slice(1) };
+    model.mockReset();
+    model.mockResolvedValueOnce({ submitted: { title: 'T', hook: 'h', premise: 'p', argument: 'a', proof: '', visual_direction: 'v',
+      channel_intent: 'c', production_notes: 'n', storyboard: CAMERA_ROLL }, usage: { inputTokens: 1, outputTokens: 1, costUsd: 0 } })
+      .mockResolvedValueOnce({ submitted: { verdict: 'revise', notes: 'Cut the hook.', storyboard: broken },
+        usage: { inputTokens: 1, outputTokens: 1, costUsd: 0 } });
+    const db = database({ idea: { media_type: 'video', content_format: 'reel' } });
+    expect((await run(db.sb)).ok).toBe(true);
+    expect(db.saved()?.video_storyboard).toEqual(CAMERA_ROLL);
+  });
+});

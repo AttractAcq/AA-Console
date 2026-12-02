@@ -52,6 +52,11 @@ export interface AgentLoopOptions {
   validate?: (submitted: Record<string, unknown>) => string | null;
   /** How many times a submission may be sent back before the last one is returned as-is. Default 2. */
   maxValidationRounds?: number;
+  /**
+   * Reasoning effort. Omitted means the model's default, which is not the same
+   * everywhere: Claude Opus 5.5 defaults to medium where Claude Opus 5 used high.
+   */
+  effort?: "low" | "medium" | "high" | "xhigh" | "max";
 }
 
 export interface AgentLoopResult {
@@ -230,6 +235,7 @@ export async function runAgentLoop(options: AgentLoopOptions): Promise<AgentLoop
           // Adaptive is the only thinking mode on Opus 5; budget_tokens is
           // rejected. Effort defaults to high.
           thinking: { type: "adaptive" },
+          ...(options.effort ? { output_config: { effort: options.effort } } : {}),
         },
         { signal: AbortSignal.timeout(Math.min(timeoutMs, remaining)) },
       );

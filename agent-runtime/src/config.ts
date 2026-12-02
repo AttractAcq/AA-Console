@@ -113,6 +113,12 @@ export interface RuntimeConfig {
   conceptProvider: "openai" | "anthropic";
   conceptModel: string;
   /**
+   * The model that writes and reviews video storyboards. Storyboards decide
+   * the whole video, so this defaults to Claude Opus 5.5 independently of
+   * AGENT_RUNTIME_MODEL.
+   */
+  videoStoryboardModel?: string;
+  /**
    * The Meta app secret, used only to verify the messaging webhook's
    * signature. Absent means the webhook refuses every delivery rather than
    * processing unverifiable events.
@@ -375,6 +381,7 @@ export function loadConfig(): RuntimeConfig {
         ? "anthropic"
         : "openai",
     conceptModel: optionalEnv("CREATIVE_CONCEPT_MODEL") ?? "gpt-5.6-sol",
+    videoStoryboardModel: optionalEnv("VIDEO_STORYBOARD_MODEL") ?? "claude-opus-5-5",
     metaAppSecret: optionalEnv("META_APP_SECRET") ?? null,
     metaAppId: optionalEnv("META_APP_ID") ?? null,
     metaWebhookVerifyToken: optionalEnv("META_WEBHOOK_VERIFY_TOKEN") ?? null,
