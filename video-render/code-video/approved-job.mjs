@@ -19,6 +19,23 @@ const sha256 = /^[\da-f]{64}$/i;
  * current exact approval, and files the result in a transaction that rechecks
  * the same approval and deduplicates the originating module's review item.
  */
+/**
+ * The timeline an already-stored render was made with: this attempt's frame
+ * size and rate, and the length the earlier attempt recorded in its sidecar.
+ * Without a readable sidecar, this attempt's own timeline.
+ */
+export async function storedTimeline(bucket, key, timeline) {
+  try {
+    const stored = await bucket.download(`${key}.timeline.json`);
+    if (!stored?.data || stored.error) return timeline;
+    const seconds = Number(JSON.parse(await stored.data.text())?.seconds);
+    if (!Number.isFinite(seconds) || seconds <= 0) return timeline;
+    return { ...timeline, totalFrames: Math.round(seconds * timeline.fps) };
+  } catch {
+    return timeline;
+  }
+}
+
 export async function runApprovedBriefJob({
   job, bucket, loadApprovedBrief, fileForReview, render, probe = inspectRender,
   theme = null, images = {}, voice = null, speak = undefined, signal = undefined,
@@ -86,8 +103,11 @@ export async function runApprovedBriefJob({
     const existing = await bucket.download(key);
     let receipt;
     if (existing.data && !existing.error) {
+      // A retry finds the MP4 an earlier attempt stored. Check it against the
+      // timings that attempt saved beside it: this attempt's timeline can
+      // differ, because the QA critic is a model and may adjust differently.
       await writeFile(output, Buffer.from(await existing.data.arrayBuffer()), { mode: 0o600 });
-      receipt = await probe(output, timeline, motion);
+      receipt = await probe(output, await storedTimeline(bucket, key, timeline), motion);
     } else {
       const status = String(existing.error?.statusCode ?? "");
       if (status !== "404") {

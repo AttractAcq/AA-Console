@@ -127,3 +127,19 @@ test("a failing critic never blocks the render", async () => {
   const result = await runApprovedBriefJob({ ...ports, critic: async () => { throw new Error("model unavailable"); }, stills: async () => ({ stills: [], issues: [] }) });
   assert.ok(result.key);
 });
+
+test("a retry checks the stored MP4 against the length its own attempt recorded", async () => {
+  const { storedTimeline } = await import("./approved-job.mjs");
+  const timeline = { width: 1080, height: 1920, fps: 30, totalFrames: 1200 };
+  const sidecar = (body) => ({ async download(key) {
+    if (!key.endsWith(".timeline.json")) throw new Error("only the sidecar is read");
+    return body === null ? { error: { statusCode: "404" } } : { data: new Blob([body]) };
+  } });
+  // An earlier attempt rendered 45s; this attempt's QA made it 40s.
+  assert.deepEqual(await storedTimeline(sidecar(JSON.stringify({ version: 1, seconds: 45 })), "k.mp4", timeline),
+    { ...timeline, totalFrames: 1350 });
+  // No sidecar, or an unreadable one: this attempt's own timeline.
+  assert.equal(await storedTimeline(sidecar(null), "k.mp4", timeline), timeline);
+  assert.equal(await storedTimeline(sidecar("not json"), "k.mp4", timeline), timeline);
+  assert.equal(await storedTimeline(sidecar(JSON.stringify({ seconds: -1 })), "k.mp4", timeline), timeline);
+});

@@ -21,7 +21,7 @@ export async function runSupabaseLocalVideoJob(sb, row, { signal, theme = null, 
     signal?.throwIfAborted();
     const request = sb.rpc("local_video_worker_input_v1", lease);
     const { data, error } = await (signal ? request.abortSignal(signal) : request);
-    if (error) throw new Error("Could not load the approved local render input.", { cause: error });
+    if (error) throw new Error(`Could not load the approved local render input: ${error.message ?? error}`, { cause: error });
     return data;
   }
 
@@ -62,7 +62,9 @@ export async function runSupabaseLocalVideoJob(sb, row, { signal, theme = null, 
         p_object_updated_at: snapshot.object_updated_at,
       });
       const { data, error } = await (signal ? request.abortSignal(signal) : request);
-      if (error || !data) throw new Error("Could not file the private render for review.", { cause: error });
+      if (error || !data) {
+        throw new Error(`Could not file the private render for review: ${error?.message ?? "no review item was returned"}`, { cause: error });
+      }
       return data;
     },
   });
