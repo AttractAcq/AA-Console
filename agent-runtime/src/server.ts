@@ -48,7 +48,7 @@ import { serviceClient } from "./db.js";
 import { startWorker, type WorkerHandle } from "./worker.js";
 import { startHeartbeat } from "./heartbeat.js";
 import { startWorkflowReconciler } from "./v5/reconcile.js";
-import { registeredAgentKeys } from "./orchestration/dispatch.js";
+import { laneAgentKeys, registeredAgentKeys } from "./orchestration/dispatch.js";
 import { handleMasterChat } from "./master/route.js";
 import { handleBriefDraft } from "./briefs/draft-route.js";
 import { handleCampaignDraft } from "./campaigns/draft-route.js";
@@ -70,6 +70,7 @@ const sb = serviceClient(config);
 logger.info("agent_runtime_starting", {
   enabled: config.enabled,
   concurrency: config.concurrency,
+  heavyConcurrency: config.heavyConcurrency,
   model: config.model,
   leaseSeconds: config.leaseSeconds,
   agents: registeredAgentKeys(),
@@ -77,12 +78,18 @@ logger.info("agent_runtime_starting", {
   pid: process.pid,
 });
 
-const heartbeat = startHeartbeat(sb, config, config.enabled ? config.concurrency : 0);
+// Video renders get their own lane so they never take the general workers.
+// A build without the local video worker has no heavy agents, so no lane.
+const heavyWorkers = laneAgentKeys("heavy").length > 0 ? config.heavyConcurrency : 0;
+const heartbeat = startHeartbeat(sb, config, config.enabled ? config.concurrency + heavyWorkers : 0);
 config.campaignActionWorkerId = heartbeat.workerId;
 const workers: WorkerHandle[] = [];
 if (config.enabled) {
   for (let i = 0; i < config.concurrency; i += 1) {
     workers.push(startWorker(sb, config, i));
+  }
+  for (let i = 0; i < heavyWorkers; i += 1) {
+    workers.push(startWorker(sb, config, i, "heavy"));
   }
 } else {
   logger.warn("agent_runtime_disabled", {
@@ -460,6 +467,7 @@ function dispatchRequest(req: http.IncomingMessage, res: http.ServerResponse): v
       ok: true,
       enabled: config.enabled,
       concurrency: config.concurrency,
+      heavyConcurrency: heavyWorkers,
       leaseSeconds: config.leaseSeconds,
       model: config.model,
       agents: registeredAgentKeys(),

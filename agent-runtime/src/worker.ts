@@ -19,7 +19,7 @@ import {
   type AgentJobRow,
 } from "./queue.js";
 import { getAgent } from "./orchestration/registry.js";
-import { dispatchJob, hasRunner, registeredAgentKeys } from "./orchestration/dispatch.js";
+import { dispatchJob, hasRunner, laneAgentKeys, type WorkerLane } from "./orchestration/dispatch.js";
 import { maxJobSecondsForAgent } from "./orchestration/deadline.js";
 import { failSlot, slotIdOf } from "./engine/slot.js";
 import { logger } from "./logging/logger.js";
@@ -32,8 +32,9 @@ export function startWorker(
   sb: SupabaseClient,
   config: RuntimeConfig,
   workerIndex: number,
+  lane: WorkerLane = "general",
 ): WorkerHandle {
-  const leaseOwner = `agent-runtime:${process.pid}:${workerIndex}:${crypto.randomUUID()}`;
+  const leaseOwner = `agent-runtime:${process.pid}:${lane}-${workerIndex}:${crypto.randomUUID()}`;
   let stopped = false;
 
   async function loop(): Promise<void> {
@@ -46,7 +47,7 @@ export function startWorker(
         // before its runner ships a destructive act, and during a rolling
         // deploy the old container would eat the new agent's jobs. Now such
         // a job simply waits for a build that knows how to run it.
-        const job = await claimNextJob(sb, leaseOwner, config.leaseSeconds, registeredAgentKeys());
+        const job = await claimNextJob(sb, leaseOwner, config.leaseSeconds, laneAgentKeys(lane));
         if (!job) {
           await sleep(config.emptyQueueBackoffMs);
           continue;
@@ -63,7 +64,7 @@ export function startWorker(
   }
 
   const running = loop();
-  logger.info("worker_started", { workerIndex, leaseOwner });
+  logger.info("worker_started", { workerIndex, lane, leaseOwner });
 
   return {
     stop: async () => {

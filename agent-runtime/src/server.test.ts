@@ -10,7 +10,7 @@ vi.mock("./db.js", () => ({ serviceClient: () => ({}) }));
 vi.mock("./worker.js", () => ({ startWorker: vi.fn() }));
 vi.mock("./heartbeat.js", () => ({ startHeartbeat: () => ({ stop: mocks.stop }) }));
 vi.mock("./readiness/release-probe.js", () => ({ currentReleaseProbe: mocks.release }));
-vi.mock("./orchestration/dispatch.js", () => ({ registeredAgentKeys: () => [] }));
+vi.mock("./orchestration/dispatch.js", () => ({ registeredAgentKeys: () => [], laneAgentKeys: () => [] }));
 vi.mock("./master/route.js", () => ({ handleMasterChat: vi.fn() }));
 vi.mock("./mcp/brief-route.js", () => ({ handleMcpBrief: vi.fn() }));
 vi.mock("./mcp/content-route.js", () => ({ handleMcpContent: vi.fn() }));
