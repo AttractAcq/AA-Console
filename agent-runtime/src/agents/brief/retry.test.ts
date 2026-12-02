@@ -158,7 +158,7 @@ describe('exact idea sources in a production brief', () => {
 
 describe('video ideas become motion-graphics storyboards', () => {
   it('writes, reviews and stores a storyboard on the storyboard model', async () => {
-    const { CAMERA_ROLL } = await import('./storyboard.test.js');
+    const { TRADE_STORY: CAMERA_ROLL } = await import('./story.test.js');
     const writer = { submitted: { title: 'Camera Roll Rescue', hook: 'Storage almost full.', premise: 'Your proof is on your phone.',
       argument: 'Hook, problem, mechanism, offer, CTA.', proof: 'None on file.', visual_direction: 'Fast, punchy.',
       channel_intent: 'Muted Reels feed', production_notes: 'None', storyboard: CAMERA_ROLL },
@@ -180,15 +180,15 @@ describe('video ideas become motion-graphics storyboards', () => {
     const row = db.saved()!;
     expect(row.video_storyboard).toEqual(CAMERA_ROLL);
     expect(row.production_method).toBe('code_video');
-    expect(row.frame_count).toBe(5);
-    expect(String(row.script).split('\n')).toHaveLength(5);
-    expect(row.call_to_action).toBe('Grab the scope sheet on WhatsApp');
+    expect(row.frame_count).toBe(8);
+    expect(String(row.script).split('\n')).toHaveLength(8);
+    expect(row.call_to_action).toBe('Book a quick call');
     expect(String(row.body)).toContain('## Storyboard');
     expect(String(row.body)).not.toMatch(/Higgsfield|motion_preset|ai_generated/);
   });
 
   it('keeps the writer storyboard when the reviewer returns one that fails the checks', async () => {
-    const { CAMERA_ROLL } = await import('./storyboard.test.js');
+    const { TRADE_STORY: CAMERA_ROLL } = await import('./story.test.js');
     const broken = { ...CAMERA_ROLL, scenes: CAMERA_ROLL.scenes.slice(1) };
     model.mockReset();
     model.mockResolvedValueOnce({ submitted: { title: 'T', hook: 'h', premise: 'p', argument: 'a', proof: '', visual_direction: 'v',

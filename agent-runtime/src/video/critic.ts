@@ -31,6 +31,19 @@ You may only adjust presentation: a scene's length (1.5–12s, within half to on
 
 If it is good, pass it. Do not adjust for the sake of it.`;
 
+/** For a version 2 story: the same job, judged as a story that has to flow. */
+export const STORY_CRITIC_SYSTEM = `You are the last check on a short animated video story before a client reviews it. You see one still from late in every beat, in order, the story behind them, and any layout problems the renderer measured.
+
+Judge it as a viewer scrolling a feed:
+- Does it flow as one story? Is the hero visible and readable from beat to beat, and does each still look like the same world moving on, not a new slide?
+- Can every headline and label be read at phone size? Is anything cramped, clipped, shrunk too small, or covered by an illustration?
+- Does each beat make its idea visible through what the actors do, and is what matters big enough to see?
+- Does the pacing work: hook fast, the turn given time, the CTA held long enough to act on? Does the music suit the story?
+
+You may only adjust presentation: a beat's length (1.5–12s, within half to one-and-a-half times its current length), its camera (hold, push_in, pull_out, drift), its sound cue, its emphasised words (words already in that headline), the caption style and the music settings. You cannot change any words, actors or actions. Leave template and transition_in empty.
+
+If it is good, pass it. Do not adjust for the sake of it.`;
+
 const criticTool = {
   name: "submit_qa",
   description: "Submit your verdict. Call this exactly once.",
@@ -51,10 +64,11 @@ const criticTool = {
                 seconds: { type: "number", description: "New length, or 0 to leave it." },
                 template: { type: "string", description: "New template in the same group, or empty to leave it." },
                 transition_in: { type: "string", description: "New transition, or empty to leave it." },
+                camera: { type: "string", description: "For a story: new camera move, or empty to leave it." },
                 sfx: { type: "string", description: "New sound cue, or empty to leave it." },
                 emphasis: { type: "array", items: { type: "string" }, description: "Words to emphasise (from this scene), or empty to leave it." },
               },
-              required: ["scene", "seconds", "template", "transition_in", "sfx", "emphasis"],
+              required: ["scene", "seconds", "template", "transition_in", "camera", "sfx", "emphasis"],
               additionalProperties: false,
             },
           },
@@ -86,7 +100,7 @@ export function cleanAdjustments(raw: unknown): Record<string, unknown> {
   const scenes = (a.scenes ?? []).map((s) => {
     const out: Record<string, unknown> = { scene: s.scene };
     if (typeof s.seconds === "number" && s.seconds > 0) out.seconds = s.seconds;
-    for (const k of ["template", "transition_in", "sfx"]) if (typeof s[k] === "string" && s[k]) out[k] = s[k];
+    for (const k of ["template", "transition_in", "camera", "sfx"]) if (typeof s[k] === "string" && s[k]) out[k] = s[k];
     if (Array.isArray(s.emphasis) && s.emphasis.length) out.emphasis = s.emphasis;
     return out;
   });
@@ -119,7 +133,7 @@ export function makeVideoCritic(runtime: RuntimeConfig, deadlineAt: number) {
   return async (input: CriticInput) => {
     const result = await runAgentLoop({
       apiKey, model, timeoutMs: runtime.providerTimeoutMs, deadlineAt,
-      system: CRITIC_SYSTEM, prompt: criticPrompt(input), submitTool: criticTool,
+      system: input.storyboard.version === 2 ? STORY_CRITIC_SYSTEM : CRITIC_SYSTEM, prompt: criticPrompt(input), submitTool: criticTool,
       enableWebSearch: false, effort: "high",
     });
     return {

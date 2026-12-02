@@ -148,6 +148,30 @@ try {
   const integrated = Number(/I:\s+(-?[\d.]+) LUFS\s*\n\s*Threshold/.exec(meter.stderr)?.[1]);
   assert.ok(Math.abs(integrated + 14) <= 1.5, `integrated loudness ${integrated} LUFS`);
   console.log(`Storyboard reel: ${templates.length} templates, narrated and scored, ${motionVideo.nb_frames} frames with AAC audio.`);
+
+  // A version 2 story renders on the story stage: the trade story fixture,
+  // with short lines so it stays quick, as a 16:9 VSL through the real job path.
+  const story = JSON.parse(await readFile(new URL("./fixtures/trade-story.storyboard.json", import.meta.url), "utf8"));
+  story.aspect = "16:9";
+  story.scenes = story.scenes.map((scene) => ({ ...scene, seconds: 0.8, voiceover: scene.voiceover.split(" ").slice(0, 3).join(" ") }));
+  const storyJob = { ...job, profile: "motion", briefId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd" };
+  let storyFiled;
+  await runApprovedBriefJob({
+    ...ports,
+    job: storyJob,
+    theme,
+    images: {},
+    async loadApprovedBrief() { return { ...approvedSingle, id: storyJob.briefId, content_format: "single", video_storyboard: story }; },
+    async fileForReview({ key, receipt }) { storyFiled = { key, receipt }; return storyFiled; },
+  });
+  const storyFile = join(dir, "story.mp4");
+  await writeFile(storyFile, objects.get(storyFiled.key));
+  const { streams: storyStreams } = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_streams", "-of", "json", storyFile], { encoding: "utf8" }));
+  const storyVideo = storyStreams.find((stream) => stream.codec_type === "video");
+  assert.deepEqual([storyVideo.codec_name, storyVideo.width, storyVideo.height], ["h264", 1920, 1080]);
+  assert.ok(Number(storyVideo.nb_frames) >= story.scenes.length * 24);
+  assert.equal(storyStreams.find((stream) => stream.codec_type === "audio")?.codec_name, "aac");
+  console.log(`Story VSL: ${story.cast.length} cast, ${story.scenes.length} beats, ${storyVideo.nb_frames} frames at 1920 × 1080.`);
 } finally {
   await rm(dir, { recursive: true, force: true });
 }
