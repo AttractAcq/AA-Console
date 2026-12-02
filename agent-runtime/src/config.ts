@@ -14,6 +14,8 @@ export interface RuntimeConfig {
   /** Starts the v5 outcome reconciler after its schema is installed. */
   workflowEnabled: boolean;
   concurrency: number;
+  /** Workers that only run heavy local agents (video renders); see HEAVY_AGENT_KEYS. */
+  heavyConcurrency: number;
   leaseSeconds: number;
   emptyQueueBackoffMs: number;
   /** Per-request timeout for a model call. Without one, a stalled stream hangs forever. */
@@ -277,6 +279,7 @@ export function loadConfig(): RuntimeConfig {
     enabled: (optionalEnv("AGENT_RUNTIME_ENABLED") ?? "true").toLowerCase() === "true",
     workflowEnabled: (optionalEnv("V5_WORKFLOW_ENABLED") ?? "false").toLowerCase() === "true",
     concurrency: intEnv("AGENT_RUNTIME_CONCURRENCY", 2),
+    heavyConcurrency: intEnv("AGENT_RUNTIME_HEAVY_CONCURRENCY", 2),
     leaseSeconds,
     emptyQueueBackoffMs: intEnv("AGENT_RUNTIME_EMPTY_QUEUE_BACKOFF_MS", 5000),
     // Generous against the slowest legitimate run — a web-search agent can

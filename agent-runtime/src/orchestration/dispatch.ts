@@ -255,6 +255,21 @@ export function registeredAgentKeys(): string[] {
   return localVideoWorkerPath ? [...Object.keys(RUNNERS), "local_video_render"] : Object.keys(RUNNERS);
 }
 
+/**
+ * Agents that hold a worker for many minutes doing local work (a browser and
+ * FFmpeg rendering frames). They run in their own lane: with one shared pool
+ * of two workers, two renders took both slots and every other agent (a sales
+ * agent build, a page audit, a brief) waited behind them for a quarter hour.
+ */
+export const HEAVY_AGENT_KEYS: readonly string[] = ["local_video_render"];
+
+export type WorkerLane = "general" | "heavy";
+
+/** What a worker in this lane may claim: never empty for a lane that runs. */
+export function laneAgentKeys(lane: WorkerLane, keys: string[] = registeredAgentKeys()): string[] {
+  return keys.filter((key) => HEAVY_AGENT_KEYS.includes(key) === (lane === "heavy"));
+}
+
 export async function dispatchJob(
   sb: SupabaseClient,
   config: RuntimeConfig,
