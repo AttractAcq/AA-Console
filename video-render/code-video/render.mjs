@@ -32,10 +32,26 @@ async function loadAssets(timeline, folder) {
   return assets;
 }
 
+/**
+ * Screenshot a seeked frame. Headless Chromium occasionally fails a capture
+ * with "Unable to capture screenshot" on a busy host; the frame is seeked
+ * deterministically, so taking it again yields the same image.
+ */
+export async function shoot(page, options, { attempts = 3, delayMs = 150 } = {}) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await page.screenshot(options);
+    } catch (error) {
+      if (attempt >= attempts || !/Unable to capture screenshot/i.test(String(error?.message))) throw error;
+      await new Promise((resolve) => setTimeout(resolve, delayMs * attempt));
+    }
+  }
+}
+
 async function* capture(page, timeline) {
   for (let frame = 0; frame < timeline.totalFrames; frame++) {
     await page.evaluate((index) => globalThis.seekVideoFrame(index), frame);
-    yield await page.screenshot({ type: "jpeg", quality: 94 });
+    yield await shoot(page, { type: "jpeg", quality: 94 });
   }
 }
 
@@ -146,7 +162,7 @@ export async function captureStills({ storyboard, profile, theme = null, images 
     for (const scene of timeline.scenes) {
       signal?.throwIfAborted();
       await page.evaluate((f) => globalThis.seekVideoFrame(f), scene.start + Math.floor(scene.frames * 0.75));
-      const jpeg = await page.screenshot({ type: "jpeg", quality: 70 });
+      const jpeg = await shoot(page, { type: "jpeg", quality: 70 });
       stills.push({ scene: scene.index + 1, template: scene.template, jpegBase64: jpeg.toString("base64") });
     }
     return { stills, issues, seconds: full.totalFrames / full.fps };
