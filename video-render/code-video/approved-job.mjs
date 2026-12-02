@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { RENDERABLE_STATUSES, scenePlanFromApprovedBrief } from "./approved-brief.mjs";
 import { inspectRender } from "./receipt.mjs";
 import { compileTimeline } from "./timeline.mjs";
-import { compileStoryboard } from "./storyboard.mjs";
+import { compileAny } from "./stages.mjs";
 import { narrateStoryboard, timeToNarration } from "./narrate.mjs";
 import { mixSoundtrack, writeSoundtrack } from "./soundtrack.mjs";
 import { resolveVoice } from "./voices.mjs";
@@ -94,7 +94,7 @@ export async function runApprovedBriefJob({
     ? { storyboard: timed, theme, images }
     : scenePlanFromApprovedBrief(approved, job.profile);
   const timeline = motion
-    ? compileStoryboard(timed, job.profile)
+    ? compileAny(timed, job.profile)
     : compileTimeline(storyboard, job.profile);
   const key = `${job.clientId}/video/approved-briefs/${job.briefId}/${job.approvalDigest}/${job.profile}.mp4`;
   const dir = await mkdtemp(join(tmpdir(), "aa-approved-video-"));

@@ -1,0 +1,390 @@
+{
+  "version": 2,
+  "aspect": "9:16",
+  "target_seconds": 32,
+  "voice": {
+    "mode": "voiceover",
+    "pace": "natural",
+    "voice_id": ""
+  },
+  "music": {
+    "mood": "warm",
+    "energy": "medium",
+    "bpm": 100,
+    "arc": "build"
+  },
+  "captions": "word_highlight",
+  "cast": [
+    {
+      "id": "owner",
+      "asset": "person",
+      "look": "hard_hat",
+      "color": "paper",
+      "trend": "",
+      "symbol": ""
+    },
+    {
+      "id": "job",
+      "asset": "house",
+      "look": "",
+      "color": "",
+      "trend": "",
+      "symbol": ""
+    },
+    {
+      "id": "diary",
+      "asset": "calendar",
+      "look": "",
+      "color": "",
+      "trend": "",
+      "symbol": ""
+    },
+    {
+      "id": "phone",
+      "asset": "phone",
+      "look": "",
+      "color": "",
+      "trend": "",
+      "symbol": ""
+    },
+    {
+      "id": "cloud",
+      "asset": "rain_cloud",
+      "look": "",
+      "color": "",
+      "trend": "",
+      "symbol": ""
+    },
+    {
+      "id": "idea",
+      "asset": "lightbulb",
+      "look": "",
+      "color": "",
+      "trend": "",
+      "symbol": ""
+    },
+    {
+      "id": "loud",
+      "asset": "megaphone",
+      "look": "",
+      "color": "",
+      "trend": "",
+      "symbol": ""
+    }
+  ],
+  "scenes": [
+    {
+      "purpose": "hook",
+      "seconds": 3.4,
+      "tone": "light",
+      "camera": "push_in",
+      "focus": "job",
+      "transition": "cut",
+      "sfx": "whoosh",
+      "headline": "Your best job this year? Nobody has seen it.",
+      "support": "",
+      "emphasis": [
+        "Nobody"
+      ],
+      "voiceover": "Your best job this year? Nobody has seen it.",
+      "actors": [
+        {
+          "cast": "job",
+          "place": "center",
+          "size": "l",
+          "action": "build",
+          "mood": "",
+          "label": "",
+          "flip": false
+        },
+        {
+          "cast": "owner",
+          "place": "far_right",
+          "size": "m",
+          "action": "present",
+          "mood": "happy",
+          "label": "",
+          "flip": false
+        }
+      ],
+      "visual_note": ""
+    },
+    {
+      "purpose": "problem",
+      "seconds": 3.6,
+      "tone": "light",
+      "camera": "hold",
+      "focus": "owner",
+      "transition": "continue",
+      "sfx": "none",
+      "headline": "Then the quiet month hits.",
+      "support": "",
+      "emphasis": [
+        "quiet"
+      ],
+      "voiceover": "Then the quiet month hits, and the diary goes empty.",
+      "actors": [
+        {
+          "cast": "owner",
+          "place": "left",
+          "size": "m",
+          "action": "droop",
+          "mood": "worried",
+          "label": "",
+          "flip": false
+        },
+        {
+          "cast": "diary",
+          "place": "right",
+          "size": "m",
+          "action": "flip",
+          "mood": "",
+          "label": "No bookings",
+          "flip": false
+        }
+      ],
+      "visual_note": ""
+    },
+    {
+      "purpose": "agitate",
+      "seconds": 4.0,
+      "tone": "dark",
+      "camera": "pull_out",
+      "focus": "owner",
+      "transition": "continue",
+      "sfx": "none",
+      "headline": "No calls. No quotes.",
+      "support": "",
+      "emphasis": [
+        "No"
+      ],
+      "voiceover": "No calls. No quotes. Just a phone that stays quiet.",
+      "actors": [
+        {
+          "cast": "owner",
+          "place": "center",
+          "size": "m",
+          "action": "none",
+          "mood": "sad",
+          "label": "",
+          "flip": false
+        },
+        {
+          "cast": "cloud",
+          "place": "top",
+          "size": "m",
+          "action": "rain",
+          "mood": "",
+          "label": "",
+          "flip": false
+        },
+        {
+          "cast": "phone",
+          "place": "right",
+          "size": "s",
+          "action": "none",
+          "mood": "",
+          "label": "",
+          "flip": false
+        }
+      ],
+      "visual_note": ""
+    },
+    {
+      "purpose": "insight",
+      "seconds": 3.4,
+      "tone": "light",
+      "camera": "push_in",
+      "focus": "idea",
+      "transition": "continue",
+      "sfx": "ding",
+      "headline": "The work was never the problem.",
+      "support": "",
+      "emphasis": [
+        "never"
+      ],
+      "voiceover": "But the work was never the problem.",
+      "actors": [
+        {
+          "cast": "owner",
+          "place": "center",
+          "size": "m",
+          "action": "think",
+          "mood": "thinking",
+          "label": "",
+          "flip": false
+        },
+        {
+          "cast": "idea",
+          "place": "top",
+          "size": "s",
+          "action": "light",
+          "mood": "",
+          "label": "",
+          "flip": false
+        }
+      ],
+      "visual_note": ""
+    },
+    {
+      "purpose": "mechanism",
+      "seconds": 4.8,
+      "tone": "light",
+      "camera": "hold",
+      "focus": "job",
+      "transition": "continue",
+      "sfx": "swoosh_up",
+      "headline": "We film the job you already finished.",
+      "support": "",
+      "emphasis": [
+        "film"
+      ],
+      "voiceover": "We film the job you already finished, the way it really looks.",
+      "actors": [
+        {
+          "cast": "owner",
+          "place": "far_left",
+          "size": "m",
+          "action": "point",
+          "mood": "happy",
+          "label": "",
+          "flip": false
+        },
+        {
+          "cast": "job",
+          "place": "center",
+          "size": "m",
+          "action": "lights_on",
+          "mood": "",
+          "label": "",
+          "flip": false
+        },
+        {
+          "cast": "phone",
+          "place": "far_right",
+          "size": "s",
+          "action": "light_up",
+          "mood": "",
+          "label": "",
+          "flip": false
+        }
+      ],
+      "visual_note": ""
+    },
+    {
+      "purpose": "mechanism",
+      "seconds": 4.4,
+      "tone": "light",
+      "camera": "push_in",
+      "focus": "phone",
+      "transition": "continue",
+      "sfx": "pop",
+      "headline": "Then turn it into ads people stop for.",
+      "support": "",
+      "emphasis": [
+        "stop"
+      ],
+      "voiceover": "Then we turn it into ads that people actually stop for.",
+      "actors": [
+        {
+          "cast": "owner",
+          "place": "left",
+          "size": "m",
+          "action": "none",
+          "mood": "happy",
+          "label": "",
+          "flip": false
+        },
+        {
+          "cast": "phone",
+          "place": "center",
+          "size": "m",
+          "action": "notify",
+          "mood": "",
+          "label": "",
+          "flip": false
+        },
+        {
+          "cast": "loud",
+          "place": "top_right",
+          "size": "s",
+          "action": "shout",
+          "mood": "",
+          "label": "",
+          "flip": false
+        }
+      ],
+      "visual_note": ""
+    },
+    {
+      "purpose": "offer",
+      "seconds": 4.4,
+      "tone": "light",
+      "camera": "hold",
+      "focus": "diary",
+      "transition": "continue",
+      "sfx": "ding",
+      "headline": "The enquiries come to you.",
+      "support": "",
+      "emphasis": [
+        "you"
+      ],
+      "voiceover": "And the enquiries come to you, even in a quiet month.",
+      "actors": [
+        {
+          "cast": "owner",
+          "place": "left",
+          "size": "m",
+          "action": "celebrate",
+          "mood": "happy",
+          "label": "",
+          "flip": false
+        },
+        {
+          "cast": "phone",
+          "place": "center",
+          "size": "s",
+          "action": "ring",
+          "mood": "",
+          "label": "",
+          "flip": false
+        },
+        {
+          "cast": "diary",
+          "place": "right",
+          "size": "m",
+          "action": "mark",
+          "mood": "",
+          "label": "Booked",
+          "flip": false
+        }
+      ],
+      "visual_note": ""
+    },
+    {
+      "purpose": "cta",
+      "seconds": 4.0,
+      "tone": "accent",
+      "camera": "hold",
+      "focus": "owner",
+      "transition": "continue",
+      "sfx": "riser",
+      "headline": "Book a quick call",
+      "support": "We will show you how.",
+      "emphasis": [],
+      "voiceover": "Book a quick call and we will show you how.",
+      "actors": [
+        {
+          "cast": "owner",
+          "place": "center",
+          "size": "m",
+          "action": "wave",
+          "mood": "happy",
+          "label": "",
+          "flip": false
+        }
+      ],
+      "visual_note": ""
+    }
+  ]
+}

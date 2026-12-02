@@ -18,23 +18,18 @@ import { ProviderError, runAgentLoop } from "../../tools/anthropic.js";
 import type { ProofRecord } from "../proof.js";
 import { proofIdForRef } from "../proof.js";
 import { VOICE_MENU } from "../../video/voices.js";
-import {
-  asStoryboard,
-  SCENE_TEMPLATES,
-  STORYBOARD_SCHEMA,
-  storyboardColumns,
-  storyboardMarkdown,
-  storyboardProblems,
-  type Storyboard,
-} from "./storyboard.js";
+import { illustrationMenu } from "../../video/illustrations.js";
+import { STORY_SCHEMA, storyColumns, storyMarkdown, storyProblems, type StoryStoryboard } from "./story.js";
+
+const asStory = (value: unknown) => value as StoryStoryboard;
 
 /** The brief fields a storyboard brief still carries in words. */
 export const STORYBOARD_BRIEF_FIELDS = [
   ["hook", "The first thing the viewer sees and hears, in one line. It must match scene 1."],
   ["premise", "The idea restated in one line, so anyone reviewing knows what the video says."],
-  ["argument", "How the video earns its claim, in order: what each scene does for the viewer."],
+  ["argument", "How the story earns its claim, in order: what happens to the hero in each beat."],
   ["proof", "The specific proof point this video uses. Empty if there is none on file — the video must then work without one."],
-  ["visual_direction", "The overall motion feel in a sentence or two: pace, energy, what kind of graphics. Colours and fonts come from the brand automatically."],
+  ["visual_direction", "The story world in a sentence or two: who the hero is, where it happens, the pace and energy. Colours and fonts come from the brand automatically."],
   ["channel_intent", "Where this runs and how it will be watched (muted feed, sound-on Reels, Stories)."],
   ["production_notes", "Anything a reviewer should know that no other field covers. 'None' if nothing."],
 ] as const;
@@ -62,47 +57,53 @@ export interface StoryboardBriefInput {
 /** What changes when the video is a VSL rather than a social post. */
 export const VSL_ADDENDUM = `THIS VIDEO IS A VSL (VIDEO SALES LETTER)
 It is 16:9, plays on a landing page, in a sales email or on YouTube, and runs 20–120 seconds. The viewer pressed play, so the hook may take up to 6 seconds, but it still opens on their problem, never on the business.
-- Structure: hook (the viewer's problem in their words) → what it costs them → the mechanism (why this works, shown) → proof → the offer → one CTA.
-- Use the width: compare, split, stat_stack and steps read well side by side. Scenes may run up to 12 seconds where the mechanism or proof needs room.
-- Calm or natural pace; the voiceover carries the argument and the screen makes each point concrete.
+- The story arc: the hero's situation → what it costs them → the turn (the insight) → how it works, acted out → proof → the offer → one CTA.
+- Use the width: the hero on one side, the thing changing on the other. Beats may run up to 12 seconds where the mechanism needs room.
+- Calm or natural pace; the voiceover tells the story and the actors act it out.
 - Set aspect to 16:9.`;
 
-export const STORYBOARD_SYSTEM = `You are a senior social video creative at Attract Acquisition. You write storyboards for short faceless videos: animated motion graphics, quick transitions, a voiceover, a music bed and sound effects. A motion designer renders exactly what you write, so every scene must be specific enough to build without a question.
+export const STORYBOARD_SYSTEM = `You are a senior animator and storyteller at Attract Acquisition. You write short animated stories: flat 2D illustrated characters, animals and objects acting out an idea in one continuous world, with a voiceover, a music bed and sound effects. A motion designer animates exactly what you write.
 
-HOW A GOOD SHORT VIDEO WORKS
-- The first 1.5 seconds decide everything. Scene 1 is a hook: a claim, a contradiction, or the viewer's own situation in their own words. Never a logo, a greeting or the business name.
-- One idea per scene. The voiceover says it; the screen punches it. The headline is not a transcript of the line — it is the 2–9 words the viewer must remember.
-- Show, don't list. Choose the template that makes the idea visible: a number counting up, a list ticking off, a phone screen filling with notifications, a before wiping to an after. Use headline_support only when nothing more visual fits.
-- Rhythm. Short scenes early (2–3s), a longer one where the mechanism or proof lands, then a clean CTA. Vary templates and transitions; don't repeat the same one three times running.
-- Sound design follows the cut: a whoosh on slides, a pop on a reveal, a tick on each checklist item, a riser into the CTA. "none" is fine on quiet scenes.
-- Write the voiceover to be said out loud: short sentences, contractions, the viewer's words. Read it at the chosen pace and check it fits the scene length.
-- End on one action, on a logo_end_card, with the CTA as its headline.
+WHAT MAKES IT A STORY, NOT A SLIDESHOW
+- A hero the viewer follows. Usually the buyer, drawn as a person with a look that fits them (hard_hat for trades). They stay on screen for most of the video and their mood changes as the story moves: worried, then thinking, then happy.
+- One world that carries on. Beat to beat, keep the hero and anything still relevant on screen ("transition": "continue"); they glide to new places instead of disappearing. Bring a new object on when the story needs it and let it leave when it is done. Cut away at most once.
+- Every idea is a visual metaphor acted out. Not words on a card: the phone stays silent, rain falls on the quiet month, the vault door swings open, money swirls down a drain, scissors cut the line, the plant grows, the diary gets marked "Booked". Choose the illustration and action that makes the viewer see the point.
+- Cause and effect. What happens in one beat sets up the next: the lightbulb comes on, then the hero acts on it; the phone lights up, then rings.
+- The headline at the top is the line the viewer reads: short, punchy, the point of the beat. The voiceover tells the story around it; it is not a transcript of the headline.
+
+CRAFT
+- Beat 1 hooks in under 1.5 seconds: the viewer's own situation or a surprising truth, never a greeting or the business name.
+- Rhythm: short beats early (2–3s), a longer beat where the mechanism lands, then a clean CTA. The last beat's purpose is cta; its headline is the action, and the hero can wave or celebrate.
+- Tone: light by default; dark for the low point of the story; accent for the CTA.
+- Camera: hold mostly; push_in to lean in on the moment that matters; pull_out to reveal.
+- Sound follows the action: a whoosh as things move, a pop on a reveal, a ding on the insight, a riser into the CTA.
+- Write the voiceover to be said out loud: short sentences, contractions, the viewer's words. Check each line fits its beat at the chosen pace.
+- Up to 5 actors in a beat; 2–3 is usually clearer. Use sizes so the eye knows what matters: the thing the beat is about is m or l.
+
+THE ILLUSTRATIONS (cast asset; then the actions it can do — every actor can also: none, bounce, shake, pulse, spin, grow, shrink, float, tilt, fall)
+${illustrationMenu()}
 
 THE VOICES (voice.voice_id; empty for the client's default)
 ${VOICE_MENU}
 Choose one only when the brand or audience clearly calls for it; otherwise leave it empty.
 
-THE TEMPLATES
-${Object.entries(SCENE_TEMPLATES).map(([id, what]) => `- ${id}: ${what}`).join("\n")}
-
 ABSOLUTE RULES
-- Only use proof you were given, cited by its reference. A quote is copied verbatim from a cleared record.
-- Only use figures you were given. Any price, count, percentage or rating not in the material is rejected automatically.
+- Only use proof you were given, cited by its reference. Only use figures you were given; any price, count, percentage or rating not in the material is rejected automatically, including in labels.
 - Never invent a customer, result, timeline, guarantee or credential.
 - Use the client's identity details exactly as given; never a placeholder.
 - Respect the brand voice and anything the strategy or brand says never to do.`;
 
-export const STORYBOARD_REVIEW_SYSTEM = `You review video storyboards for Attract Acquisition before a client sees them. You are the viewer: a busy person scrolling a feed with the sound off half the time.
+export const STORYBOARD_REVIEW_SYSTEM = `You review animated video stories for Attract Acquisition before a client sees them. You are the viewer: a busy person scrolling a feed with the sound off half the time.
 
-Read the storyboard scene by scene and judge it:
-- Would scene 1 stop you within 1.5 seconds? Is it about you, or about the business?
-- Does every scene earn its seconds, or could it be cut?
-- Does the screen show the idea, or just repeat the words? Is the template the most visual one available?
-- Does the voiceover sound like a person talking? Does each line fit its scene?
+Read the story beat by beat and judge it:
+- Would beat 1 stop you within 1.5 seconds? Is it about you, or about the business?
+- Is it a story? Is there a hero you follow, does the world carry on from beat to beat, and does each beat follow from the last? Or is it a deck of separate points? Fix any beat that loses the thread.
+- Does every idea have a visual metaphor that the actors act out, or are the headlines doing all the work?
+- Does every beat earn its seconds? Does the voiceover sound like a person telling a story, and fit its beat?
 - Is anything claimed that the material does not support?
 - Is the CTA one clear action?
 
-If it is already good, approve it unchanged. If not, return a corrected storyboard that fixes what you found and keeps what works. Do not rewrite for the sake of it.`;
+If it is already good, approve it unchanged. If not, return a corrected story that fixes what you found and keeps what works. Do not rewrite for the sake of it.`;
 
 function storyboardSubmitTool(proofRefs: string[]) {
   const refs = proofRefs.filter((r) => r.trim());
@@ -117,7 +118,7 @@ function storyboardSubmitTool(proofRefs: string[]) {
         ...(refs.length
           ? { proof_ref: { type: "string", enum: [...refs, ""], description: "The proof record this video relies on, or empty if none." } }
           : {}),
-        storyboard: STORYBOARD_SCHEMA,
+        storyboard: STORY_SCHEMA,
       },
       required: ["title", ...STORYBOARD_BRIEF_FIELDS.map(([name]) => name), ...(refs.length ? ["proof_ref"] : []), "storyboard"],
       additionalProperties: false,
@@ -133,7 +134,7 @@ const reviewTool = {
     properties: {
       verdict: { type: "string", enum: ["approve", "revise"], description: "approve: the storyboard is ready as written. revise: you are returning a corrected one." },
       notes: { type: "string", description: "What you changed and why, in two to four sentences a person can check. 'Approved as written' if nothing." },
-      storyboard: STORYBOARD_SCHEMA,
+      storyboard: STORY_SCHEMA,
     },
     required: ["verdict", "notes", "storyboard"],
     additionalProperties: false,
@@ -184,7 +185,7 @@ Call ${submitTool.name} once when you are done.`;
     ? `${STORYBOARD_REVIEW_SYSTEM}\n\nThis is a VSL: the viewer chose to watch on a landing page or YouTube. Judge it as a sales argument that must hold attention to the CTA, not as a feed post.`
     : STORYBOARD_REVIEW_SYSTEM;
   const check = (raw: unknown) => {
-    const problems = storyboardProblems(asStoryboard(raw), ctx);
+    const problems = storyProblems(asStory(raw), ctx);
     return problems.length ? problems.map((p) => `- ${p}`).join("\n") : null;
   };
 
@@ -203,8 +204,8 @@ Call ${submitTool.name} once when you are done.`;
   }
   let usage = { inputTokens: written.usage.inputTokens, outputTokens: written.usage.outputTokens, costUsd: written.usage.costUsd };
   const submitted = written.submitted;
-  let storyboard = asStoryboard(submitted.storyboard);
-  const writerProblems = storyboardProblems(storyboard, ctx);
+  let storyboard = asStory(submitted.storyboard);
+  const writerProblems = storyProblems(storyboard, ctx);
   if (writerProblems.length) {
     return { ok: false, retryable: true, usage, failureMessage: `The storyboard did not meet the contract: ${writerProblems.slice(0, 4).join(" ")}` };
   }
@@ -225,9 +226,9 @@ Call ${submitTool.name} once when you are done.`;
       outputTokens: usage.outputTokens + reviewed.usage.outputTokens,
       costUsd: usage.costUsd + reviewed.usage.costUsd,
     };
-    const revised = asStoryboard(reviewed.submitted.storyboard);
+    const revised = asStory(reviewed.submitted.storyboard);
     reviewNote = String(reviewed.submitted.notes ?? "").trim();
-    if (reviewed.submitted.verdict === "revise" && storyboardProblems(revised, ctx).length === 0) {
+    if (reviewed.submitted.verdict === "revise" && storyProblems(revised, ctx).length === 0) {
       storyboard = revised;
     }
   } catch (error) {
@@ -240,7 +241,7 @@ Call ${submitTool.name} once when you are done.`;
   }
 
   const field = (name: string) => String(submitted[name] ?? "").trim();
-  const board = storyboardMarkdown(storyboard);
+  const board = storyMarkdown(storyboard);
   const body = [
     ...STORYBOARD_BRIEF_FIELDS.map(([name]) => [name, field(name)] as const)
       .filter(([, value]) => value)
@@ -248,7 +249,7 @@ Call ${submitTool.name} once when you are done.`;
     `## Storyboard\n\n${board}`,
     reviewNote ? `## Review\n\n${reviewNote}` : "",
   ].filter(Boolean).join("\n\n");
-  const columns = storyboardColumns(storyboard);
+  const columns = storyColumns(storyboard);
   const title = field("title") || idea.title;
 
   const finalSelectionBlock = await input.selectionGate();

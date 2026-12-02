@@ -6,7 +6,7 @@
 // the emphasised words, the caption style and the music. Anything else in an
 // adjustment is ignored. The result must still compile.
 
-import { compileStoryboard } from "./storyboard.mjs";
+import { compileAny } from "./stages.mjs";
 
 const GROUPS = [
   ["kinetic_type", "headline_support", "split_reveal"],
@@ -45,6 +45,10 @@ export function applyPresentationAdjustments(storyboard, adjustments, profile = 
       applied.push(`scene ${i + 1}: in ${change.transition_in}`);
       scene.transition_in = change.transition_in;
     }
+    if (storyboard.version === 2 && ["hold", "push_in", "pull_out", "drift"].includes(change.camera) && change.camera !== scene.camera) {
+      applied.push(`scene ${i + 1}: camera ${change.camera}`);
+      scene.camera = change.camera;
+    }
     if (SFX.has(change.sfx) && change.sfx !== scene.sfx) {
       applied.push(`scene ${i + 1}: sfx ${change.sfx}`);
       scene.sfx = change.sfx;
@@ -70,6 +74,6 @@ export function applyPresentationAdjustments(storyboard, adjustments, profile = 
     applied.push(`captions ${captions}`);
   }
   const adjusted = { ...storyboard, scenes, music, captions };
-  compileStoryboard(adjusted, profile);
+  compileAny(adjusted, profile);
   return { storyboard: adjusted, applied };
 }
