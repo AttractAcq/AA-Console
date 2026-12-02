@@ -33,15 +33,18 @@ async function loadAssets(timeline, folder) {
 
 /**
  * Screenshot a seeked frame. Headless Chromium occasionally fails a capture
- * with "Unable to capture screenshot" on a busy host; the frame is seeked
+ * on a busy host, with "Unable to capture screenshot" or by running out of
+ * time while two renders share the CPU; the frame is seeked
  * deterministically, so taking it again yields the same image.
  */
-export async function shoot(page, options, { attempts = 3, delayMs = 150 } = {}) {
+const RETRYABLE_CAPTURE = /Unable to capture screenshot|Timeout \d+ms exceeded/i;
+
+export async function shoot(page, options, { attempts = 3, delayMs = 150, timeoutMs = 60_000 } = {}) {
   for (let attempt = 1; ; attempt += 1) {
     try {
-      return await page.screenshot(options);
+      return await page.screenshot({ timeout: timeoutMs, ...options });
     } catch (error) {
-      if (attempt >= attempts || !/Unable to capture screenshot/i.test(String(error?.message))) throw error;
+      if (attempt >= attempts || !RETRYABLE_CAPTURE.test(String(error?.message))) throw error;
       await new Promise((resolve) => setTimeout(resolve, delayMs * attempt));
     }
   }
