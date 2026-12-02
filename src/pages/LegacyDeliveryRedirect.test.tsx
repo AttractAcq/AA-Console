@@ -53,9 +53,9 @@ it.each([
 it("keeps the query the old link carried, in preference to the default", () => {
   // `media` defaults to the top of Assets, but this link named a library, and
   // Assets kept v1's tab ids so the name still resolves.
-  go("/clients/c1/delivery/media?tab=reel-shots");
+  go("/clients/c1/delivery/media?tab=video-library");
   expect(screen.getByTestId("landed").textContent)
-    .toBe("/clients/c1/delivery/content-production-factory?tab=reel-shots");
+    .toBe("/clients/c1/delivery/content-production-factory?tab=video-library");
 });
 
 it("carries a brief through to the tab that can show it", () => {

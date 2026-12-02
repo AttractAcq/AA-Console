@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "migrationSourceDigest": "c4f48c5e1cfdda3b32186efb908f094fdc1db0232a6f898c91a93fefbc7872be",
-  "generatedTypesSha256": "55729b7fd1b05e08763e1d501989471b2e3ee4f7cdb79a83360aa857a99e1daa",
-  "generatedSchemaBodySha256": "b8e235e3c606934b246c9c3a38b958108f53f8f2c198cc48b2b8343b87c5ae40",
+  "migrationSourceDigest": "71bea08ec821f9846b6697ca5a1f1e86679d8a076fcc62042b152fee7ab34162",
+  "generatedTypesSha256": "f518da793b06ecc8d3c85e89ae359a499731e45523587d5af84456f05a6a1b87",
+  "generatedSchemaBodySha256": "53520136e188685c2675d9d0c08af1ee8fa29cda5f58afdeb3e4bdcc84ccc1c5",
   "localMigrations": [
     {
       "version": "20260903104450",
@@ -5204,6 +5204,13 @@
       "filename": "20261201110000_726_video_revision_requests.sql",
       "sha256": "d161a64e191a8fdd1e1b485374de35e11cb6aa74fd34476cf93b793e901910ef",
       "trimmedMd5": "856760d50c7535c1c3b94f025c752b96"
+    },
+    {
+      "version": "20261201120000",
+      "name": "727_retire_old_video_and_vsl",
+      "filename": "20261201120000_727_retire_old_video_and_vsl.sql",
+      "sha256": "d188da0c0c3bc786c27a5f78a8b91325329352b26839901ca212abe05306e104",
+      "trimmedMd5": "0d58f847055b70812de4a532ca659f23"
     }
   ],
   "historySql": "select version,name,\n  coalesce(cardinality(statements),0)::integer as statement_count,\n  md5(array_to_string(statements,chr(10))) as stored_sql_md5,\n  case when cardinality(statements)=1 then md5(rtrim(statements[1],' ' || chr(10) || chr(13) || chr(9))) else null end as single_statement_trimmed_md5\n  from supabase_migrations.schema_migrations order by version",

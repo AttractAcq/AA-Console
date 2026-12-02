@@ -7,8 +7,6 @@ import { GoogleProfilePanel } from "./google-profile/GoogleProfilePanel";
 import { GoogleAdsStudioPanel } from "./google-ads/GoogleAdsStudioPanel";
 import { MetaProfilePanel } from "./distribution/MetaProfilePanel";
 import { MotionDesignPanel } from "./motion/MotionDesignPanel";
-import { CodeVideoProjectsPanel } from "./motion/CodeVideoProjectsPanel";
-import { MotionScenesPanel } from "./motion/MotionScenesPanel";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useState } from "react";
 import { Download } from "lucide-react";
@@ -128,7 +126,7 @@ const nodeTabPanels: Record<string, Record<string, (clientId?: string) => ReactN
   // belonged to a page that walked one asset through stages, and these are
   // four queues.
   "content-production-factory": {
-    generation: () => <><CampaignProductionOverview /><DailyProductionOverview /><GenerationPanel showJourney={false} /><CodeVideoProjectsPanel /></>,
+    generation: () => <><CampaignProductionOverview /><DailyProductionOverview /><GenerationPanel showJourney={false} /></>,
     briefs: () => <BriefsPanel showJourney={false} />,
     // Create is the assets nobody has signed off, not the briefs waiting for
     // one: a brief with nothing made from it stays in Briefs, where
@@ -182,9 +180,7 @@ const nodeTabPanels: Record<string, Record<string, (clientId?: string) => ReactN
     metrics: () => <GoogleProfilePanel tab="metrics" />,
   },
   "motion-design": {
-    brief: () => <MotionDesignPanel />,
-    scenes: () => <MotionScenesPanel tab="scenes" />,
-    renders: () => <MotionScenesPanel tab="renders" />,
+    vsl: () => <MotionDesignPanel />,
   },
   "lead-magnet-studio": {
     magnets: () => <LeadMagnetStudioPanel />,

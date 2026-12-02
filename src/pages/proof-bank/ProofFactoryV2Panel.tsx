@@ -498,8 +498,8 @@ function ProofProductionWorkspace({
                       {output && a.attempt_kind !== "video_cut" &&
                         <button className={button} type="button" onClick={() => setAssetOpen(output)}>Preview output</button>}
                       {a.attempt_kind === "video_cut" && <Link className="underline"
-                        to={`/clients/${clientId}/delivery/content-production-factory?tab=assets&library=reel-shots`}>
-                        Inspect exact cut in video quality reviews
+                        to={`/clients/${clientId}/delivery/content-production-factory?tab=assets&library=video-library`}>
+                        Open the cut in the video library
                       </Link>}
                     </li>;
                   })}

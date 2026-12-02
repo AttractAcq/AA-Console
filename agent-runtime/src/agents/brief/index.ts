@@ -22,7 +22,6 @@ import { briefSubmitTool, composeBody, composeAvatarBody, composeEditorBody, bri
 import { isMultiFrame } from "../../content/format.js";
 import { loadIdentity, identityWriterBlock } from "../identity.js";
 import { loadUsableProof, loadSelectedBriefProof, renderProof, proofIdForRef } from "../proof.js";
-import { completeMissingFinalReelCaption, reelBriefProblem, reelCopyProblem, reelPlannerNote } from "./shots.js";
 import { brandConceptBlock, loadBrandProfile } from "../creative_build/brand.js";
 import { loadCampaignBriefContext } from "./campaign-context.js";
 import { runStoryboardBrief } from "./storyboard-brief.js";
@@ -188,17 +187,19 @@ export async function runBriefJob(
   // The shape the campaign or the ideation chose for this piece. A carousel
   // brief is a different brief, not an image brief with a note on it.
   const contentFormat = idea.content_format ?? "single";
-  // Use the Reel shot schema for campaign Stories and single-video posts while retaining the idea's placement.
-  const briefFormat = idea.media_type === "video" && ((contentFormat === "story" && job.params?.campaign_video_story === true)
-    || (contentFormat === "single" && job.params?.campaign_video_single === true)) ? "reel" : contentFormat;
-  const reelProblem = reelBriefProblem(briefFormat, idea.media_type);
-  if (reelProblem) return { ok: false, retryable: false, failureMessage: reelProblem };
+  const briefFormat = contentFormat;
+  if (briefFormat === "reel" && idea.media_type !== "video") {
+    return { ok: false, retryable: false, failureMessage: "A reel is a video. This idea is not, so it cannot be briefed as one." };
+  }
   const visualBrand = idea.media_type === "image" || idea.media_type === "video"
     ? await loadBrandProfile(sb, job.client_id) : null;
 
   // Every video is now made by the local video worker from a motion-graphics
-  // storyboard. The AI-footage shot list below is no longer written for video.
+  // storyboard. Everything below is for still and text pieces.
   if (idea.media_type === "video") {
+    const { data: videoRules } = await sb.from("client_brand_profiles")
+      .select("video_rulebook_notes").eq("client_id", job.client_id).maybeSingle();
+    const rulebook = String(videoRules?.video_rulebook_notes ?? "").trim();
     const contextPrompt = `THE IDEA
 Title: ${idea.title}
 Core idea: ${idea.body ?? ""}
@@ -210,6 +211,7 @@ ${pillarContext ? `\n${pillarContext}\n` : ""}
 BRAND STRATEGY — hold this point of view, respect what it says to avoid
 ${strategy || "(none on file)"}
 ${visualBrand?.mood ? `\nBRAND MOOD — let it set the pace, music and transitions\n${visualBrand.mood}\n` : ""}
+${rulebook ? `\nTHIS CLIENT'S VIDEO RULES — follow them in every scene\n${rulebook}\n` : ""}
 BUYER LANGUAGE, OBJECTIONS AND FEARS — speak to these, in their words
 ${voice || "(none on file)"}
 
@@ -266,20 +268,12 @@ ${idea.strategic_reason ? `Why it matters: ${idea.strategic_reason}` : ""}
 ${idea.content_territory ? `Content territory: ${idea.content_territory}` : ""}
 ${campaignContext.text ? `\n${campaignContext.text}\n` : ""}
 ${pillarContext ? `\n${pillarContext}\n` : ""}
-${briefFormat === "reel"
-    ? reelPlannerNote() + (contentFormat === "story" ? "\nProduce a short vertical Story with a clear opening and a CTA appropriate for Stories." : "")
-    : `Format: ${idea.media_type}${idea.content_format && idea.content_format !== "single" ? ` — produced as a ${idea.content_format}, which is an ordered set of frames rather than one picture` : ""}`}
+Format: ${idea.media_type}${idea.content_format && idea.content_format !== "single" ? ` — produced as a ${idea.content_format}, which is an ordered set of frames rather than one picture` : ""}
 
 BRAND STRATEGY — hold this point of view, respect what it says to avoid
 ${strategy || "(none on file)"}
 ${visualBrand?.never_do ? `\nVISUAL BRAND EXCLUSIONS — these override any idea or shot suggestion\n${visualBrand.never_do}\n` : ""}
 ${idea.media_type === "image" ? `\nVISUAL BRAND FOR THIS IMAGE — apply these recorded colours, type and treatments\n${brandConceptBlock(visualBrand)}\n` : ""}
-${briefFormat === "reel" && visualBrand ? `
-VISUAL BRAND PROFILE — authoritative for the rendered reel
-Primary: ${visualBrand.colour_primary ?? "unspecified"}; secondary: ${visualBrand.colour_secondary ?? "unspecified"}; accent: ${visualBrand.colour_accent ?? "unspecified"}; background: ${visualBrand.colour_background ?? "unspecified"}; text: ${visualBrand.colour_text ?? "unspecified"}.
-Heading font: ${visualBrand.font_heading ?? "unspecified"}; body font: ${visualBrand.font_body ?? "unspecified"}.
-Use only these recorded colours. Do not invent hex colours, typefaces, logo treatments or end-card rules. The video editor applies the caption treatment from this profile; describe the words and visual placement, not an unapproved font or palette.
-` : ""}
 
 BUYER LANGUAGE, OBJECTIONS AND FEARS — speak to these, in their words
 ${voice || "(none on file)"}
@@ -296,7 +290,6 @@ ${fieldsFor(idea.media_type, briefFormat).map(([name, description]) => `- ${name
     : ""
 }
 
-${briefFormat === "reel" ? "For every shot, describe only what the generator should show. Use blank screens, unmarked pages and unlettered props. Put all exact wording, headlines and CTAs in the editor caption script. For example, replace a handwritten quote in shot 6 with a hand sliding an unmarked sheet across a desk, then put the quote in SHOT 6 of the script." : ""}
 Call ${submitTool.name} once when you are done.`;
 
   await appendEvent(sb, job.id, `Writing brief for "${idea.title}".`);
@@ -337,9 +330,7 @@ Call ${submitTool.name} once when you are done.`;
     costUsd: result.usage.costUsd,
   };
 
-  const submitted = briefFormat === "reel"
-    ? completeMissingFinalReelCaption(result.submitted)
-    : result.submitted;
+  const submitted = result.submitted;
   if (pinnedProofId && proofIdForRef(usable, submitted.proof_ref) !== pinnedProofId) {
     return { ok: false, retryable: true, failureMessage: "The brief must cite the selected proof source.", usage };
   }
@@ -354,12 +345,6 @@ Call ${submitTool.name} once when you are done.`;
     // this is here to stop, and nothing downstream would notice.
     return { ok: false, retryable: true, failureMessage: frames.problem, usage };
   }
-  const copyProblem = briefFormat === "reel"
-    ? reelCopyProblem(submitted, visualBrand?.never_do ?? "", visualBrand
-      ? [visualBrand.colour_primary, visualBrand.colour_secondary, visualBrand.colour_accent,
-        visualBrand.colour_background, visualBrand.colour_text].filter((value): value is string => Boolean(value))
-      : null) : null;
-  if (copyProblem) return { ok: false, retryable: true, failureMessage: copyProblem, usage };
 
   const body = composeBody(idea.media_type, submitted, briefFormat);
   if (body.length < 200) {

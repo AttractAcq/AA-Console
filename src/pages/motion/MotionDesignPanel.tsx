@@ -1,231 +1,201 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { useSignedPreviewPaths } from "../../lib/useSignedPreviewPaths";
+import Markdown from "react-markdown";
+import { useParams } from "react-router-dom";
+import { VideoRevisions } from "../../components/video/VideoRevisions";
 import { supabase } from "../../lib/supabase";
-import { CodeVideoProjectsPanel } from "./CodeVideoProjectsPanel";
+import { useSignedPreviewPaths } from "../../lib/useSignedPreviewPaths";
 
-type Preset = "explainer" | "tutorial" | "hero";
-type Aspect = "vertical" | "square" | "horizontal";
-type Project = { id: string; prompt: string; preset: Preset; aspect: Aspect;
-  duration_sec: number; brand_mode: "on_brand" | "neutral"; status: string;
-  scene_plan: unknown; render_path: string | null; poster_path: string | null;
-  error: string | null; revision_of: string | null; created_at: string };
-type Brief = { id: string; title: string };
-type Attachment = { project_id: string; asset_id: string; brief_id: string | null };
-type AcceptedCut = { project_id: string; render_path: string | null; accepted_at: string | null;
-  brand_qa: string | null; claim_qa: string | null; accepted_request_id: string | null;
-  accepted_content_hash: string | null };
+type Request = {
+  id: string; prompt: string; target_seconds: number;
+  status: "queued" | "writing" | "written" | "failed";
+  brief_id: string | null; error: string | null; created_at: string;
+};
+type Brief = { id: string; title: string; status: string; updated_at: string; body: string | null };
+type Render = { id: string; brief_id: string | null; render_path: string | null; review_status: string; created_at: string };
+type RenderJob = { input_id: string | null; status: string; error: string | null; created_at: string };
 
-/** Independent prompt-to-motion page; output can later be attached to content or sites. */
+const VSL_LENGTHS = [30, 45, 60, 90, 120] as const;
+
+const REQUEST_STATUS: Record<Request["status"], string> = {
+  queued: "Waiting for the storyboard writer",
+  writing: "Writing the storyboard",
+  written: "Storyboard ready",
+  failed: "Storyboard failed",
+};
+
+const button = "rounded-md border border-border px-3 py-1.5 text-sm hover:bg-accent disabled:opacity-50";
+const primary = "rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-50";
+
+/**
+ * Motion Design: 16:9 VSLs. Describe one, approve its storyboard, render it on
+ * the local worker, and revise the rendered video with comments.
+ */
 export function MotionDesignPanel() {
   const { clientId } = useParams<{ clientId: string }>();
   const [prompt, setPrompt] = useState("");
-  const [preset, setPreset] = useState<Preset>("explainer");
-  const [aspect, setAspect] = useState<Aspect>("horizontal");
-  const [duration, setDuration] = useState(8);
-  const [brandMode, setBrandMode] = useState<"on_brand" | "neutral">("on_brand");
-  const [revisionOf, setRevisionOf] = useState<string | null>(null);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [briefs, setBriefs] = useState<Brief[]>([]);
-  const [attachments, setAttachments] = useState<Attachment[]>([]);
-  const [acceptedCuts, setAcceptedCuts] = useState<AcceptedCut[]>([]);
-  const [attachSelections, setAttachSelections] = useState<Record<string, string>>({});
-  const urls = useSignedPreviewPaths("client-media", projects.flatMap((project) => [project.render_path, project.poster_path]));
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const [seconds, setSeconds] = useState<number>(60);
+  const [requests, setRequests] = useState<Request[]>([]);
+  const [briefs, setBriefs] = useState<Map<string, Brief>>(new Map());
+  const [renders, setRenders] = useState<Render[]>([]);
+  const [jobs, setJobs] = useState<RenderJob[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const urls = useSignedPreviewPaths("client-media", renders.map((render) => render.render_path));
 
   const refresh = useCallback(async () => {
     if (!clientId) return;
-    try {
-      const [result, briefResult] = await Promise.all([
-        supabase.from("motion_design_projects")
-          .select("id, prompt, preset, aspect, duration_sec, brand_mode, status, scene_plan, render_path, poster_path, error, revision_of, created_at")
-          .eq("client_id", clientId).order("created_at", { ascending: false }).limit(30),
-        supabase.from("client_briefs").select("id, title")
-          .eq("client_id", clientId).eq("media_type", "video").eq("status", "approved")
-          .order("created_at", { ascending: false }).limit(30),
-      ]);
-      if (result.error) throw result.error;
-      if (briefResult.error) throw briefResult.error;
-      const rows = (result.data ?? []) as Project[];
-      const ids = rows.map((project) => project.id);
-      const [attachmentResult, candidateResult] = await Promise.all([
-        ids.length ? supabase.from("motion_design_attachments")
-          .select("project_id, asset_id, brief_id").in("project_id", ids)
-          : Promise.resolve({ data: [], error: null }),
-        ids.length ? supabase.from("motion_render_candidates")
-          .select("project_id, render_path, accepted_at, brand_qa, claim_qa, accepted_request_id, accepted_content_hash")
-          .in("project_id", ids).not("accepted_at", "is", null)
-          : Promise.resolve({ data: [], error: null }),
-      ]);
-      if (attachmentResult.error) throw attachmentResult.error;
-      if (candidateResult.error) throw candidateResult.error;
-      setProjects(rows);
-      setBriefs((briefResult.data ?? []) as Brief[]);
-      setAttachments((attachmentResult.data ?? []) as Attachment[]);
-      setAcceptedCuts((candidateResult.data ?? []) as AcceptedCut[]);
-      setError(null);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not load motion projects.");
-    } finally { setLoading(false); }
+    const result = await supabase.from("vsl_requests")
+      .select("id, prompt, target_seconds, status, brief_id, error, created_at")
+      .eq("client_id", clientId).order("created_at", { ascending: false }).limit(30);
+    if (result.error) { setError(result.error.message); return; }
+    const rows = (result.data ?? []) as Request[];
+    const briefIds = rows.map((row) => row.brief_id).filter((id): id is string => Boolean(id));
+    const [briefResult, renderResult, jobResult] = briefIds.length ? await Promise.all([
+      supabase.from("client_briefs").select("id, title, status, updated_at, body").in("id", briefIds),
+      supabase.from("client_media_assets").select("id, brief_id, render_path, review_status, created_at")
+        .eq("client_id", clientId).eq("media_type", "video").in("brief_id", briefIds)
+        .order("created_at", { ascending: false }),
+      supabase.from("agent_jobs").select("input_id, status, error, created_at")
+        .eq("client_id", clientId).eq("agent_key", "local_video_render").in("input_id", briefIds)
+        .order("created_at", { ascending: false }),
+    ]) : [{ data: [], error: null }, { data: [], error: null }, { data: [], error: null }];
+    const failed = briefResult.error ?? renderResult.error ?? jobResult.error;
+    if (failed) { setError(failed.message); return; }
+    setRequests(rows);
+    setBriefs(new Map(((briefResult.data ?? []) as Brief[]).map((brief) => [brief.id, brief])));
+    setRenders((renderResult.data ?? []) as Render[]);
+    setJobs((jobResult.data ?? []) as RenderJob[]);
+    setError(null);
   }, [clientId]);
+
   useEffect(() => { void refresh(); }, [refresh]);
 
-  async function generate() {
-    if (!clientId) return;
-    if (prompt.trim().length < 15) { setError("Describe the video in at least 15 characters."); return; }
-    setBusy(true); setError(null); setNotice(null);
-    const result = await supabase.rpc("request_motion_design", {
-      p_client_id: clientId, p_prompt: prompt.trim(), p_preset: preset, p_aspect: aspect,
-      p_duration_sec: duration, p_brand_mode: brandMode,
-      // A first request is not a revision of anything, and the function's
-      // default covers that, so the key is left out rather than set to null.
-      ...(revisionOf ? { p_revision_of: revisionOf } : {}),
+  async function act(key: string, run: () => Promise<{ error: { message: string } | null }>, done: string) {
+    setBusy(key);
+    setNotice(null);
+    const { error: failure } = await run();
+    setBusy(null);
+    if (failure) { setError(failure.message); return; }
+    setError(null);
+    setNotice(done);
+    await refresh();
+  }
+
+  const create = () => act("create", async () => {
+    const { error: failure } = await supabase.rpc("request_vsl_v1", {
+      p_client_id: clientId!, p_prompt: prompt.trim(), p_target_seconds: seconds,
     });
-    setBusy(false);
-    if (result.error) { setError(result.error.message); return; }
-    setRevisionOf(null);
-    setNotice("Motion design queued. Refresh to see the render.");
-    void refresh();
-  }
+    if (!failure) setPrompt("");
+    return { error: failure };
+  }, "VSL requested. Its storyboard appears below when it is written.");
 
-  function revise(project: Project) {
-    setPrompt(project.prompt);
-    setPreset(project.preset);
-    setAspect(project.aspect);
-    setDuration(project.duration_sec);
-    setBrandMode(project.brand_mode);
-    setRevisionOf(project.id);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
+  const approve = (brief: Brief) => act(brief.id, async () => {
+    const { data, error: failure } = await supabase.from("client_briefs").update({ status: "approved" })
+      .eq("id", brief.id).eq("client_id", clientId!).eq("status", "draft").eq("media_type", "video")
+      .eq("updated_at", brief.updated_at).select("id").maybeSingle();
+    if (failure) return { error: failure };
+    return { error: data ? null : { message: "The storyboard changed or you lack approval access. Refresh and try again." } };
+  }, "Storyboard approved. Render the VSL when you are ready.");
 
-  async function download(project: Project) {
-    const url = project.render_path ? urls.get(project.render_path) : null;
-    if (!url) return;
-    try {
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(`Download returned HTTP ${response.status}.`);
-      const objectUrl = URL.createObjectURL(await response.blob());
-      const link = document.createElement("a");
-      link.href = objectUrl; link.download = `motion-${project.id}.mp4`;
-      document.body.appendChild(link); link.click(); link.remove();
-      setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not export the video.");
-    }
-  }
-
-  async function attach(project: Project) {
-    const briefId = attachSelections[project.id] || null;
-    setBusy(true); setError(null); setNotice(null);
-    const result = await supabase.rpc("attach_motion_design", {
-      p_project_id: project.id,
-      // Detaching is attaching to nothing, which the default expresses.
-      ...(briefId ? { p_brief_id: briefId } : {}),
+  const render = (brief: Brief) => act(brief.id, async () => {
+    const { error: failure } = await supabase.rpc("request_local_video_v1", {
+      p_brief_id: brief.id, p_expected_updated_at: brief.updated_at,
     });
-    setBusy(false);
-    if (result.error) { setError(result.error.message); return; }
-    setNotice("Motion video attached as a pending asset. Owner and SMM review are still required.");
-    void refresh();
-  }
+    return { error: failure };
+  }, "VSL render queued. The video appears here for review when it is done.");
 
-  return <div className="space-y-6">
-    <CodeVideoProjectsPanel />
-    <section className="space-y-3 rounded-lg border border-border p-4" aria-label="Create motion design">
-      <h2 className="text-sm font-semibold">Create motion design</h2>
-      <p className="text-xs text-muted-foreground">Describe the motion graphic as you would to a designer. Claude Opus 5 lays out the visuals and timing, then the Console renders a muted MP4. Include the story, visual metaphor, on-screen words, and desired feel.</p>
-      {revisionOf && <p className="text-xs text-brand-strong">Revising an earlier design. The previous MP4 stays in project history.</p>}
-      <label className="block text-xs font-medium">Prompt
-        <textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} maxLength={4000} rows={5}
-          placeholder="Show how our service turns a rough idea into a ready-to-publish campaign, with three clear steps and a calm visual rhythm."
-          className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" /></label>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="text-xs">Use
-          <select aria-label="Motion use" value={preset} onChange={(event) => {
-            const next = event.target.value as Preset; setPreset(next);
-            if (next === "hero") { setAspect("horizontal"); setDuration(Math.min(duration, 12)); }
-          }} className="mt-1 w-full rounded-md border border-input bg-background px-2 py-2 text-sm">
-            <option value="explainer">Explainer</option><option value="tutorial">Tutorial</option>
-            <option value="hero">Looping hero</option>
-          </select></label>
-        <label className="text-xs">Aspect
-          <select aria-label="Motion aspect" value={aspect} onChange={(event) => setAspect(event.target.value as Aspect)}
-            className="mt-1 w-full rounded-md border border-input bg-background px-2 py-2 text-sm">
-            <option value="horizontal">Horizontal</option><option value="vertical">Vertical</option>
-            <option value="square">Square</option>
-          </select></label>
-        <label className="text-xs">Duration · {duration}s
-          <input aria-label="Motion duration" type="range" min={4} max={preset === "hero" ? 12 : 20}
-            value={duration} onChange={(event) => setDuration(Number(event.target.value))}
-            className="mt-3 w-full" /></label>
-        <label className="text-xs">Colours
-          <select aria-label="Motion brand" value={brandMode}
-            onChange={(event) => setBrandMode(event.target.value as "on_brand" | "neutral")}
-            className="mt-1 w-full rounded-md border border-input bg-background px-2 py-2 text-sm">
-            <option value="on_brand">Client brand</option><option value="neutral">Neutral</option>
-          </select></label>
-      </div>
-      <p className="text-xs text-muted-foreground">Claude can arrange and animate typography, shapes, cards, and connecting lines. Voiceover and footage are not included in this workflow.</p>
-      <div className="flex gap-2">
-        <button type="button" disabled={busy || prompt.trim().length < 15} onClick={() => void generate()}
-          className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
-          {busy ? "Queuing…" : revisionOf ? "Generate revision" : "Generate video"}
-        </button>
-        {revisionOf && <button type="button" className="rounded-md border border-border px-3 py-2 text-sm"
-          onClick={() => setRevisionOf(null)}>Cancel revision</button>}
-      </div>
-    </section>
-    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    {notice && <p role="status" className="text-sm text-brand-strong">{notice}</p>}
-    <section aria-label="Motion design history" className="space-y-3">
-      <div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Projects</h2>
-        <button type="button" onClick={() => void refresh()} className="text-xs font-medium text-brand-strong hover:underline">Refresh projects</button></div>
-      {loading ? <p className="text-sm text-muted-foreground">Loading motion designs…</p>
-        : projects.length === 0 ? <p className="text-sm text-muted-foreground">No motion designs yet.</p>
-          : projects.map((project) => {
-            const acceptedCut = acceptedCuts.some((cut) => cut.project_id === project.id
-              && cut.render_path === project.render_path && cut.brand_qa === "pass"
-              && cut.claim_qa === "pass" && cut.accepted_at
-              && cut.accepted_request_id && cut.accepted_content_hash);
-            return <article key={project.id} className="space-y-2 rounded-lg border border-border p-4">
-            <div className="flex justify-between gap-2"><h3 className="text-sm font-medium capitalize">{project.preset} · {project.duration_sec}s</h3>
-              <span className="text-xs capitalize text-muted-foreground">{project.status}</span></div>
-            <p className="whitespace-pre-wrap text-xs text-muted-foreground">{project.prompt}</p>
-            {project.revision_of && <p className="text-xs text-muted-foreground">Revision of {project.revision_of.slice(0, 8)}</p>}
-            {project.error && <p role="alert" className="text-xs text-destructive">{project.error}</p>}
-            {project.render_path && urls.get(project.render_path) && <video controls preload="metadata"
-              poster={project.poster_path ? urls.get(project.poster_path) : undefined}
-              src={urls.get(project.render_path)} className="w-full max-w-xl rounded-md" />}
-            {project.scene_plan != null && <details className="text-xs"><summary className="cursor-pointer">View scene plan</summary>
-              <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-muted p-2">{JSON.stringify(project.scene_plan, null, 2)}</pre></details>}
-            {project.status === "completed" && <div className="flex gap-3 text-xs font-medium text-brand-strong">
-              <button type="button" onClick={() => revise(project)} className="hover:underline">Revise</button>
-              {project.render_path && urls.get(project.render_path) && <button type="button"
-                onClick={() => void download(project)} className="hover:underline">Export MP4</button>}
-            </div>}
-            {project.status === "completed" && <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
-              <select aria-label={`Attach ${project.preset} motion design`} value={attachSelections[project.id] ?? ""}
-                onChange={(event) => setAttachSelections({ ...attachSelections, [project.id]: event.target.value })}
-                className="rounded-md border border-input bg-background px-2 py-2 text-xs">
-                <option value="">Standalone video</option>
-                {briefs.map((brief) => <option key={brief.id} value={brief.id}>{brief.title}</option>)}
-              </select>
-              {attachments.some((item) => item.project_id === project.id
-                && item.brief_id === (attachSelections[project.id] || null))
-                ? <Link to={`/clients/${clientId}/delivery/approval-inbox?tab=assets`}
-                  className="text-xs font-medium text-brand-strong hover:underline">Open approval asset</Link>
-                : <button type="button" disabled={busy || !acceptedCut} onClick={() => void attach(project)}
-                  className="rounded-md border border-border px-3 py-2 text-xs font-medium disabled:opacity-50">
-                  Send to approvals
-                </button>}
-              {!acceptedCut && <p className="w-full text-xs text-amber-700">
-                Accept this exact cut in Renders before sending it to content approvals.
-              </p>}
-            </div>}
-          </article>;
-          })}
-    </section>
-  </div>;
+  if (!clientId) return null;
+  const promptLength = prompt.trim().length;
+
+  return (
+    <div className="space-y-6">
+      <section aria-label="New VSL" className="space-y-3 rounded-lg border border-border bg-card p-4">
+        <div>
+          <h2 className="font-semibold">New VSL</h2>
+          <p className="text-sm text-muted-foreground">
+            A 16:9 video sales letter: animated scenes, a voiceover, a music bed and sound effects, in this client's brand.
+            Social videos are made in Content Production and Campaign Factory.
+          </p>
+        </div>
+        <label className="block text-sm">
+          What should this VSL do?
+          <textarea rows={4} value={prompt} onChange={(event) => setPrompt(event.target.value)}
+            className="mt-1 block w-full rounded-md border border-input bg-background p-2 text-sm"
+            placeholder="Who it is for, the offer, the one action to take, and anything it must or must not say." />
+        </label>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-sm">
+            Length
+            <select value={seconds} onChange={(event) => setSeconds(Number(event.target.value))}
+              className="ml-2 rounded-md border border-input bg-background px-2 py-1.5 text-sm">
+              {VSL_LENGTHS.map((value) => <option key={value} value={value}>{value < 60 ? `${value} seconds` : `${value / 60} minute${value === 60 ? "" : "s"}`}</option>)}
+            </select>
+          </label>
+          <button type="button" className={primary} disabled={busy !== null || promptLength < 20 || promptLength > 4000}
+            onClick={() => void create()}>
+            {busy === "create" ? "Requesting…" : "Write storyboard"}
+          </button>
+        </div>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
+      </section>
+
+      <section aria-label="VSLs" className="space-y-3">
+        <h2 className="font-semibold">VSLs</h2>
+        {requests.length === 0 && <p className="text-sm text-muted-foreground">No VSLs yet for this client.</p>}
+        {requests.map((request) => {
+          const brief = request.brief_id ? briefs.get(request.brief_id) : undefined;
+          const latest = brief ? renders.find((row) => row.brief_id === brief.id) : undefined;
+          const job = brief ? jobs.find((row) => row.input_id === brief.id) : undefined;
+          const rendering = job && ["queued", "claimed", "running"].includes(job.status);
+          const approved = brief && ["approved", "in_production", "complete"].includes(brief.status);
+          return (
+            <article key={request.id} className="space-y-3 rounded-lg border border-border p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h3 className="font-medium">{brief?.title ?? request.prompt.slice(0, 90)}</h3>
+                  <p className="text-xs text-muted-foreground">
+                    {request.target_seconds}s · {new Date(request.created_at).toLocaleString()} ·{" "}
+                    {brief ? (approved ? "Approved" : "Storyboard awaiting approval") : REQUEST_STATUS[request.status]}
+                  </p>
+                  {request.status === "failed" && request.error && <p className="text-xs text-destructive">{request.error}</p>}
+                </div>
+                {brief && (
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className={button} onClick={() => setOpen(open === brief.id ? null : brief.id)}>
+                      {open === brief.id ? "Hide storyboard" : "View storyboard"}
+                    </button>
+                    {brief.status === "draft" && <button type="button" className={primary} disabled={busy !== null}
+                      onClick={() => void approve(brief)}>{busy === brief.id ? "Approving…" : "Approve storyboard"}</button>}
+                    {approved && <button type="button" className={primary} disabled={busy !== null || Boolean(rendering)}
+                      onClick={() => void render(brief)}>
+                      {rendering ? "Rendering…" : busy === brief.id ? "Queueing…" : latest ? "Render again" : "Render VSL"}
+                    </button>}
+                  </div>
+                )}
+              </div>
+              {brief && open === brief.id && (
+                <div className="space-y-3 break-words rounded-md bg-secondary/40 p-3 text-sm [&_h2]:text-base [&_h2]:font-semibold [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5">
+                  <Markdown skipHtml disallowedElements={["img", "a"]} unwrapDisallowed>{brief.body ?? ""}</Markdown>
+                </div>
+              )}
+              {job?.status === "failed" && <p className="text-xs text-destructive">Last render failed: {job.error ?? "no reason recorded"}</p>}
+              {latest && (
+                <div className="space-y-3">
+                  {latest.render_path && urls.get(latest.render_path)
+                    ? <video controls preload="metadata" aria-label={`${brief?.title ?? "VSL"} video`}
+                        className="aspect-video w-full max-w-3xl rounded-md bg-black" src={urls.get(latest.render_path)} />
+                    : <p className="text-xs text-muted-foreground">Preview loading…</p>}
+                  <p className="text-xs text-muted-foreground">Review: {latest.review_status}</p>
+                  <VideoRevisions assetId={latest.id} />
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </section>
+    </div>
+  );
 }

@@ -35,10 +35,12 @@ describe("dispatch registry", () => {
   });
 });
 
-describe("the video build agent is wired in", () => {
-  it("has a runner, so a queued reel can be claimed", () => {
-    expect(hasRunner("video_build")).toBe(true);
-    expect(registeredAgentKeys()).toContain("video_build");
+describe("the retired video agents are gone", () => {
+  it("has no runner for Higgsfield, Remotion or the old reel cut", () => {
+    for (const key of ["video_build", "video_edit", "motion_design", "video_script", "video_audio", "video_render"]) {
+      expect(hasRunner(key), key).toBe(false);
+      expect(registeredAgentKeys()).not.toContain(key);
+    }
   });
 });
 
@@ -49,13 +51,6 @@ describe("the repurpose agent is wired in", () => {
 
   it("is in the registered set the worker claims from", () => {
     expect(registeredAgentKeys()).toContain("repurpose");
-  });
-});
-
-describe("the video edit agent is wired in", () => {
-  it("has a runner, so a queued cut can be claimed", () => {
-    expect(hasRunner("video_edit")).toBe(true);
-    expect(registeredAgentKeys()).toContain("video_edit");
   });
 });
 

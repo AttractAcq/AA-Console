@@ -3,7 +3,6 @@ import { useSearchParams } from "react-router-dom";
 import { ContentAssetTable } from "./ContentAssetTable";
 import { ImageLibraryPanel } from "../../pages/media/ImageLibraryPanel";
 import { VideoLibraryPanel } from "../../pages/media/VideoLibraryPanel";
-import { ReelShotsPanel } from "../../pages/media/ReelShotsPanel";
 import { CopyLibraryPanel } from "../../pages/media/CopyLibraryPanel";
 import { StoryLibraryPanel } from "../../pages/media/StoryLibraryPanel";
 import { CarouselLibraryPanel } from "../../pages/media/CarouselLibraryPanel";
@@ -23,14 +22,13 @@ import { CarouselLibraryPanel } from "../../pages/media/CarouselLibraryPanel";
  * library is the panel v1 rendered, unchanged.
  *
  * The chosen library is in `?library=`, keeping the ids v1 used for its tabs.
- * That is deliberate: an old `?tab=reel-shots` link needs no translation, it
- * is already the name of the library to open.
+ * That is deliberate: an old `?tab=video-library` link needs no translation,
+ * it is already the name of the library to open.
  */
 export const ASSET_LIBRARIES = [
   { id: "approved", label: "Approved" },
   { id: "image-library", label: "Images" },
   { id: "video-library", label: "Videos" },
-  { id: "reel-shots", label: "Reel Shots" },
   { id: "copy-library", label: "Copy" },
   { id: "story-library", label: "Stories" },
   { id: "carousel-library", label: "Carousels" },
@@ -50,7 +48,6 @@ function panel(library: string) {
   switch (library) {
     case "image-library": return <ImageLibraryPanel />;
     case "video-library": return <VideoLibraryPanel />;
-    case "reel-shots": return <ReelShotsPanel />;
     case "copy-library": return <CopyLibraryPanel />;
     case "story-library": return <StoryLibraryPanel />;
     case "carousel-library": return <CarouselLibraryPanel />;

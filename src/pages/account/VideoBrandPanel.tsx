@@ -4,49 +4,34 @@ import { Panel } from "../../components/Panel";
 import { FormModal } from "../../components/forms/FormModal";
 import type { FieldDef, FormValues } from "../../components/forms/fields";
 import { supabase } from "../../lib/supabase";
-import { buildTheme } from "../../../video-render/src/brand/theme";
-import { VideoTokenOverridesSchema } from "../../../video-render/src/brand/tokens";
-import type { VideoTokenOverrides } from "../../../video-render/src/brand/tokens";
+import { isVoiceId, VOICE_MENU } from "../../../agent-runtime/src/video/voices";
 
 type VideoBrandRow = {
-  colour_primary: string | null;
-  colour_secondary: string | null;
-  colour_accent: string | null;
-  colour_background: string | null;
-  colour_text: string | null;
-  font_heading: string | null;
-  font_body: string | null;
-  video_tokens: unknown;
   narrator_voice_id: string | null;
   video_rulebook_notes: string | null;
 };
 
+/** "af_heart: American woman, warm and natural (default)" → value and label. */
+export const VOICE_OPTIONS = VOICE_MENU.split("\n").map((line) => {
+  const [id, description] = line.split(": ");
+  return { value: id!, label: `${description} (${id})` };
+});
+
 const FIELDS: FieldDef[] = [
-  { name: "narrator_voice_id", label: "Narrator voice ID", kind: "text",
-    hint: "Stored for the audio phase. This does not start narration or publishing." },
-  { name: "video_tokens", label: "Video token overrides (JSON)", kind: "textarea", rows: 12,
-    hint: "Only include values that differ from the client palette and AA defaults. Colours must be six-digit hex; unknown fields are rejected." },
+  { name: "narrator_voice_id", label: "Narrator voice", kind: "select", options: VOICE_OPTIONS,
+    hint: "Every video for this client is narrated in this voice unless its storyboard picks another. Leave blank to let the storyboard choose." },
   { name: "video_rulebook_notes", label: "Additional visual rules", kind: "textarea", rows: 5,
-    hint: "Client-specific additions. The global motion grammar still applies." },
+    hint: "Client-specific additions the storyboard writer follows." },
 ];
 
 function field(values: FormValues, key: string): string {
   return typeof values[key] === "string" ? values[key] as string : "";
 }
 
-function parseOverrides(raw: string): VideoTokenOverrides | null {
-  if (!raw.trim()) return null;
-  let input: unknown;
-  try { input = JSON.parse(raw); }
-  catch { throw new Error("Video token overrides must be valid JSON."); }
-  const result = VideoTokenOverridesSchema.safeParse(input);
-  if (!result.success) {
-    const first = result.error.issues[0];
-    throw new Error(`Invalid video tokens at ${first?.path.join(".") || "root"}: ${first?.message || "Check the token values."}`);
-  }
-  return result.data;
-}
-
+/**
+ * The client's video voice and rules. Colours, type and imagery come from the
+ * client's landing page, the same theme the page builder uses.
+ */
 export function VideoBrandPanel({ clientId }: { clientId: string }) {
   const [row, setRow] = useState<VideoBrandRow | null>(null);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
@@ -60,7 +45,7 @@ export function VideoBrandPanel({ clientId }: { clientId: string }) {
     setLoadError(null);
     try {
       const { data, error } = await supabase.from("client_brand_profiles")
-        .select("colour_primary, colour_secondary, colour_accent, colour_background, colour_text, font_heading, font_body, video_tokens, narrator_voice_id, video_rulebook_notes")
+        .select("narrator_voice_id, video_rulebook_notes")
         .eq("client_id", clientId).maybeSingle();
       if (error) throw error;
       if (request !== requestId.current) return;
@@ -85,43 +70,30 @@ export function VideoBrandPanel({ clientId }: { clientId: string }) {
     <Button onClick={() => void refresh()}>Retry</Button>
   </div></Panel>;
 
-  const parsed = VideoTokenOverridesSchema.safeParse(row?.video_tokens ?? {});
-  const theme = buildTheme({ ...row, video_tokens: parsed.success ? parsed.data : null });
+  const voice = VOICE_OPTIONS.find((option) => option.value === row?.narrator_voice_id);
   const initialValues: FormValues = {
-    narrator_voice_id: row?.narrator_voice_id ?? "",
-    video_tokens: row?.video_tokens == null ? "" : JSON.stringify(row.video_tokens, null, 2),
+    narrator_voice_id: voice ? voice.value : "",
     video_rulebook_notes: row?.video_rulebook_notes ?? "",
   };
 
   return <Panel title="Video brand">
     <p className="mb-3 text-sm text-muted-foreground">
-      Motion graphics use this palette and type. Video overrides are stored for the upcoming renderer; no video is generated from this page yet.
+      Videos take their colours, type and images from this client's landing page. Set the narrator here.
     </p>
-    {!parsed.success && <p role="alert" className="mb-2 text-sm text-destructive">
-      Stored video tokens are invalid. The preview uses base colours; edit the JSON to repair the override.
+    <p className="text-sm">Narrator: {voice ? voice.label : "Chosen by each storyboard"}</p>
+    {row?.narrator_voice_id && !voice && <p role="alert" className="mt-1 text-xs text-destructive">
+      The stored voice “{row.narrator_voice_id}” is not one the video worker has. Pick a voice to replace it.
     </p>}
-    <div className="mb-3 flex flex-wrap gap-3" aria-label="Video palette">
-      {(["background", "surface", "primary", "secondary", "accent", "text"] as const).map((role) =>
-        <div key={role} className="flex items-center gap-1.5 text-xs">
-          <span className="inline-block h-6 w-6 rounded border border-border" aria-hidden="true"
-            style={{ backgroundColor: theme.tokens.colours[role] }} />
-          {role}: {theme.tokens.colours[role]}
-        </div>)}
-    </div>
-    <p className="text-xs text-muted-foreground">Caption contrast: {theme.captionContrast.toFixed(1)}:1</p>
-    <p className="text-xs text-muted-foreground">Narrator: {row?.narrator_voice_id || "Brand default (not selected)"}</p>
     <Button className="mt-3" onClick={() => setOpen(true)}>Edit video brand</Button>
     <FormModal open={open} onClose={() => setOpen(false)} title="Video brand" fields={FIELDS}
       draftKey={`video-brand:${clientId}`} initialValues={initialValues}
       onSubmit={async (values) => {
         const narratorVoiceId = field(values, "narrator_voice_id").trim() || null;
         const notes = field(values, "video_rulebook_notes").trim() || null;
-        if (narratorVoiceId && narratorVoiceId.length > 128) throw new Error("Narrator voice ID is too long.");
+        if (narratorVoiceId && !isVoiceId(narratorVoiceId)) throw new Error("Pick a narrator voice from the list.");
         if (notes && notes.length > 4000) throw new Error("Additional visual rules exceed 4,000 characters.");
-        const tokens = parseOverrides(field(values, "video_tokens"));
         const { error } = await supabase.from("client_brand_profiles").upsert({
-          client_id: clientId, video_tokens: tokens, narrator_voice_id: narratorVoiceId,
-          video_rulebook_notes: notes,
+          client_id: clientId, narrator_voice_id: narratorVoiceId, video_rulebook_notes: notes,
         }, { onConflict: "client_id" });
         if (error) throw error;
       }} onSaved={refresh} />

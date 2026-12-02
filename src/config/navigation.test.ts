@@ -27,7 +27,7 @@ describe("client delivery navigation", () => {
     expect(v6ModuleNodes).toHaveLength(16);
     expect(new Set(clientNavGroups[0]?.children?.map((node) => node.path)).size).toBe(21);
     expect(clientNavGroups[0]?.children?.find((node) => node.id === "motion-design")?.tabs?.map((tab) => tab.id))
-      .toEqual(["brief", "scenes", "renders"]);
+      .toEqual(["vsl"]);
     // v1 is archived, so no page offers a version to choose between. The
     // ten that did are now simply the page, and Intelligence OS keeps the
     // only `?view=` there is: two halves of one module, not two versions.

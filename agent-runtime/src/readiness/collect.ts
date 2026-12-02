@@ -111,13 +111,10 @@ export type SystemReadinessSnapshot = {
       genericCampaignActionClaim: { state: "held" | "ready" | "unknown"; reason: string };
     };
     credentialPresence: Record<string, boolean>;
-    videoProviderConfiguration: {
-      elevenLabsKeyPresent: boolean;
-      narratorVoiceSelected: boolean;
-      remotionRegionPresent: boolean;
-      remotionFunctionPresent: boolean;
-      remotionSitePresent: boolean;
-      musicRequested: boolean;
+    /** The local HTML + FFmpeg video worker. Every video renders here. */
+    localVideoWorker: {
+      workerConfigured: boolean;
+      criticEnabled: boolean;
     };
     heartbeats: Observation<Heartbeat[]>;
   };
@@ -539,13 +536,9 @@ export async function collectSystemReadiness(
         metaWebhook: Boolean(config.metaAppSecret && config.metaWebhookVerifyToken),
         resend: Boolean(config.resendApiKey),
       },
-      videoProviderConfiguration: {
-        elevenLabsKeyPresent: Boolean(config.elevenLabsApiKey),
-        narratorVoiceSelected: Boolean(config.elevenLabsVoiceId),
-        remotionRegionPresent: Boolean(config.remotionAwsRegion),
-        remotionFunctionPresent: Boolean(config.remotionFunctionName),
-        remotionSitePresent: Boolean(config.remotionServeUrl),
-        musicRequested: config.elevenLabsMusicEnabled === true,
+      localVideoWorker: {
+        workerConfigured: Boolean(process.env.LOCAL_VIDEO_WORKER_PATH?.trim()),
+        criticEnabled: process.env.VIDEO_CRITIC_ENABLED !== "false",
       },
       heartbeats: heartbeatResult,
     },

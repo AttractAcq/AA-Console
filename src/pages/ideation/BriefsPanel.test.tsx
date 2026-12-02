@@ -173,26 +173,11 @@ it("queues one permitted image without a reference picker and reopens the filed 
 });
 
 
-it("saves the current client’s draft reel and renderer inputs together through the reviewer form", async () => {
+it("offers no shot-list editing on a draft video brief: its storyboard is the whole plan", async () => {
   briefStatus.value = "draft";
   briefStatus.media = "video";
-  resultRow.found = true;
-  update.mockClear();
   render(<MemoryRouter initialEntries={["/?brief=brief-1"]}><BriefsPanel /></MemoryRouter>);
   fireEvent.click(await screen.findByRole("button", { name: /^Actions for / }));
-  fireEvent.click(screen.getByRole("menuitem", { name: "Edit draft reel" }));
-  fireEvent.change(screen.getByDisplayValue("Book a visit."), { target: { value: "Finish here." } });
-  fireEvent.change(screen.getAllByDisplayValue("Start at the window.")[0], { target: { value: "Start at the cart." } });
-  fireEvent.click(screen.getByRole("button", { name: "Save reel brief" }));
-  expect(await screen.findByText("Reel brief saved.")).toBeInTheDocument();
-  const patch = update.mock.calls[0][0];
-  expect(update).toHaveBeenCalledTimes(1);
-  expect(patch.call_to_action).toBe("Finish here.");
-  for (const doc of [patch.body, patch.editor_brief, patch.avatar_brief]) expect(doc).not.toContain("Book a visit.");
-  expect(patch.body).toContain("## Call to action\n\nFinish here.");
-  expect(JSON.parse(patch.frame_plan[0]).opening_state).toBe("Start at the cart.");
-  for (const text of [patch.avatar_brief, patch.editor_brief, patch.body]) expect(text).toContain("Start at the cart.");
-  for (const filter of [["id", "brief-1"], ["client_id", "client-1"], ["updated_at", "revision-1"], ["status", "draft"], ["content_format", "reel"]]) {
-    expect(eq).toHaveBeenCalledWith(...filter);
-  }
+  expect(screen.queryByRole("menuitem", { name: "Edit draft reel" })).toBeNull();
+  expect(screen.getByRole("menuitem", { name: "View brief" })).toBeInTheDocument();
 });

@@ -219,12 +219,6 @@ export function ApprovalsPanel() {
               }
               actions={
                 <>
-                  {asset.content_format === "reel" && asset.brief_id && (
-                    <Link to={`/clients/${clientId}/delivery/content-production-factory?tab=reel-shots&brief=${encodeURIComponent(asset.brief_id)}`}
-                      className="rounded-md border border-border px-2.5 py-1.5 text-xs font-medium text-brand-strong hover:bg-accent">
-                      Production history
-                    </Link>
-                  )}
                   {/* An explicit control rather than a clickable tile: these
                       cards already carry buttons, and a button cannot contain
                       another one. */}

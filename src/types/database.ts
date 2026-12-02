@@ -32818,6 +32818,136 @@ export type Database = {
           },
         ]
       }
+      vsl_requests: {
+        Row: {
+          brief_id: string | null
+          client_id: string
+          created_at: string
+          created_by: string | null
+          error: string | null
+          id: string
+          idea_id: string | null
+          job_id: string | null
+          prompt: string
+          status: string
+          target_seconds: number
+          updated_at: string
+        }
+        Insert: {
+          brief_id?: string | null
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          error?: string | null
+          id?: string
+          idea_id?: string | null
+          job_id?: string | null
+          prompt: string
+          status?: string
+          target_seconds: number
+          updated_at?: string
+        }
+        Update: {
+          brief_id?: string | null
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          error?: string | null
+          id?: string
+          idea_id?: string | null
+          job_id?: string | null
+          prompt?: string
+          status?: string
+          target_seconds?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vsl_requests_brief_id_fkey"
+            columns: ["brief_id"]
+            isOneToOne: false
+            referencedRelation: "client_briefs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vsl_requests_brief_id_fkey"
+            columns: ["brief_id"]
+            isOneToOne: false
+            referencedRelation: "content_archive"
+            referencedColumns: ["brief_id"]
+          },
+          {
+            foreignKeyName: "vsl_requests_brief_id_fkey"
+            columns: ["brief_id"]
+            isOneToOne: false
+            referencedRelation: "content_attribution"
+            referencedColumns: ["brief_id"]
+          },
+          {
+            foreignKeyName: "vsl_requests_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "booking_readiness"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "vsl_requests_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_creative_authority"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "vsl_requests_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vsl_requests_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "engine_readiness"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "vsl_requests_idea_id_fkey"
+            columns: ["idea_id"]
+            isOneToOne: false
+            referencedRelation: "client_ideas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vsl_requests_idea_id_fkey"
+            columns: ["idea_id"]
+            isOneToOne: false
+            referencedRelation: "content_attribution"
+            referencedColumns: ["idea_id"]
+          },
+          {
+            foreignKeyName: "vsl_requests_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "agent_jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vsl_requests_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "held_jobs"
+            referencedColumns: ["job_id"]
+          },
+          {
+            foreignKeyName: "vsl_requests_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "metrics_pulls"
+            referencedColumns: ["job_id"]
+          },
+        ]
+      }
       work_logs: {
         Row: {
           client_id: string | null
@@ -49363,6 +49493,14 @@ export type Database = {
       }
       request_video_seat_review_v6: {
         Args: { p_asset_id: string; p_role: string }
+        Returns: string
+      }
+      request_vsl_v1: {
+        Args: {
+          p_client_id: string
+          p_prompt: string
+          p_target_seconds: number
+        }
         Returns: string
       }
       require_opportunity_proof_v6: {

@@ -5,6 +5,7 @@ import {
   STORYBOARD_SCHEMA,
   storyboardColumns,
   storyboardMarkdown,
+  storyboardFormat,
   storyboardProblems,
   type Storyboard,
   type StoryboardScene,
@@ -138,13 +139,31 @@ describe("the storyboard contract", () => {
     expect(p).toMatch(/emphasises "invisible"/);
   });
 
-  it("holds Stories to 9:16 and 30 seconds", () => {
+  it("holds social video to 9:16 and Stories to 30 seconds", () => {
     const s = clone();
-    s.aspect = "1:1";
+    s.aspect = "16:9";
     s.target_seconds = 45;
     const p = storyboardProblems(s, { ...ctx, contentFormat: "story" }).join("\n");
-    expect(p).toMatch(/A story is 9:16/);
+    expect(p).toMatch(/Social video is 9:16/);
     expect(p).toMatch(/a story runs 6–30 seconds/);
+  });
+
+  it("holds a VSL to 16:9 and 20–120 seconds, with a longer hook allowed", () => {
+    const s = clone();
+    const vsl = { ...ctx, contentFormat: "vsl" };
+    expect(storyboardProblems(s, vsl).join("\n")).toMatch(/A VSL is 16:9/);
+    s.aspect = "16:9";
+    s.target_seconds = 150;
+    expect(storyboardProblems(s, vsl).join("\n")).toMatch(/a vsl runs 20–120 seconds/);
+    s.scenes[0] = { ...s.scenes[0]!, seconds: 5 };
+    expect(storyboardProblems(s, vsl).join("\n")).not.toMatch(/The hook runs/);
+    expect(storyboardProblems(s, ctx).join("\n")).toMatch(/The hook runs 5s/);
+  });
+
+  it("checks a stored 16:9 storyboard as a VSL", () => {
+    expect(storyboardFormat("single", "16:9")).toBe("vsl");
+    expect(storyboardFormat("reel", "9:16")).toBe("reel");
+    expect(storyboardFormat(null, null)).toBe("single");
   });
 });
 

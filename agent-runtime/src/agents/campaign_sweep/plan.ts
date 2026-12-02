@@ -19,7 +19,7 @@ export type SweepPiece = {
 
 export type SweepStep = {
   stepKey: string;
-  agentKey: "ideation" | "brief" | "creative_build" | "video_build" | "video_edit" | "google_search_copy" | "local_video_render";
+  agentKey: "ideation" | "brief" | "creative_build" | "google_search_copy" | "local_video_render";
   dependencies: string[];
   /** Exactly one of these, which add_workflow_agent_step enforces. */
   inputTable: string;
@@ -76,6 +76,7 @@ export function sweepSteps(args: {
   pieces?: readonly SweepPiece[];
   plannedIdeaIds?: readonly string[];
   filedBriefs?: ReadonlyMap<string, string>;
+  /** Recorded on older runs. Every video now renders on the local worker. */
   localSingleVideo?: boolean;
 }): SweepStep[] {
   const routes: Route[] = [
@@ -154,7 +155,8 @@ export function sweepSteps(args: {
       inputParams: productionParams,
     });
 
-    if (args.localSingleVideo && piece.media_type === "video") {
+    // Every video renders on the local worker from its brief's storyboard.
+    if (piece.media_type === "video") {
       steps.push({
         stepKey: `piece${n}_edit`,
         agentKey: "local_video_render",
@@ -178,21 +180,6 @@ export function sweepSteps(args: {
       usesClientAsInput: false,
       inputParams: productionParams,
     });
-    if (piece.media_type === "video") {
-      const motionKey = `piece${n}_motion`;
-      steps.push({
-        stepKey: motionKey, agentKey: "video_build",
-        dependencies: filedBriefId ? [createKey] : [briefKey, createKey], inputTable: "client_briefs",
-        inputFromStepKey: filedBriefId ? null : briefKey, inputId: filedBriefId ?? null, usesClientAsInput: false,
-        inputParams: productionParams,
-      });
-      steps.push({
-        stepKey: `piece${n}_edit`, agentKey: "video_edit",
-        dependencies: [motionKey], inputTable: "client_media_assets",
-        inputFromStepKey: motionKey, inputId: null, usesClientAsInput: false,
-        inputParams: productionParams,
-      });
-    }
 
     if (!plannedId) previousIdeaKey = ideaKey;
   });

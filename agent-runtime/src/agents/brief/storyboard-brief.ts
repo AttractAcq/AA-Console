@@ -55,7 +55,17 @@ export interface StoryboardBriefInput {
   persistedBriefId: () => Promise<string | null>;
   handOff: (briefId: string | null) => Promise<void>;
   slotPlatform: string | null;
+  /** A Motion Design VSL: 16:9, longer, written for a viewer who chose to watch. */
+  vsl?: { targetSeconds: number };
 }
+
+/** What changes when the video is a VSL rather than a social post. */
+export const VSL_ADDENDUM = `THIS VIDEO IS A VSL (VIDEO SALES LETTER)
+It is 16:9, plays on a landing page, in a sales email or on YouTube, and runs 20–120 seconds. The viewer pressed play, so the hook may take up to 6 seconds, but it still opens on their problem, never on the business.
+- Structure: hook (the viewer's problem in their words) → what it costs them → the mechanism (why this works, shown) → proof → the offer → one CTA.
+- Use the width: compare, split, stat_stack and steps read well side by side. Scenes may run up to 12 seconds where the mechanism or proof needs room.
+- Calm or natural pace; the voiceover carries the argument and the screen makes each point concrete.
+- Set aspect to 16:9.`;
 
 export const STORYBOARD_SYSTEM = `You are a senior social video creative at Attract Acquisition. You write storyboards for short faceless videos: animated motion graphics, quick transitions, a voiceover, a music bed and sound effects. A motion designer renders exactly what you write, so every scene must be specific enough to build without a question.
 
@@ -151,10 +161,13 @@ export async function runStoryboardBrief(input: StoryboardBriefInput): Promise<J
   const refs = input.usableProof.map((p) => p.ref_number ?? "").filter(Boolean);
   const submitTool = storyboardSubmitTool(refs);
 
-  const prompt = `Write the video brief and storyboard for this approved idea.
+  const format = input.vsl
+    ? `A 16:9 video sales letter (VSL) of about ${input.vsl.targetSeconds} seconds.`
+    : `A 9:16 ${contentFormat === "single" ? "feed video post" : contentFormat} for ${idea.target_platform ?? input.slotPlatform ?? "social media"}.`;
+  const prompt = `Write the video brief and storyboard for this ${input.vsl ? "VSL request" : "approved idea"}.
 
 FORMAT
-A ${contentFormat === "single" ? "feed video post" : contentFormat} for ${idea.target_platform ?? input.slotPlatform ?? "social media"}.
+${format}
 ${input.brandNeverDo ? `\nBRAND — NEVER DO\n${input.brandNeverDo}\n` : ""}
 ${input.contextPrompt}
 
@@ -165,7 +178,11 @@ ${STORYBOARD_BRIEF_FIELDS.map(([name, description]) => `- ${name}: ${description
 Call ${submitTool.name} once when you are done.`;
 
   // Every figure must come from what the writer was given.
-  const ctx = { sourceText: prompt, proof: input.usableProof, contentFormat };
+  const ctx = { sourceText: prompt, proof: input.usableProof, contentFormat: input.vsl ? "vsl" : contentFormat };
+  const system = input.vsl ? `${STORYBOARD_SYSTEM}\n\n${VSL_ADDENDUM}` : STORYBOARD_SYSTEM;
+  const reviewSystem = input.vsl
+    ? `${STORYBOARD_REVIEW_SYSTEM}\n\nThis is a VSL: the viewer chose to watch on a landing page or YouTube. Judge it as a sales argument that must hold attention to the CTA, not as a feed post.`
+    : STORYBOARD_REVIEW_SYSTEM;
   const check = (raw: unknown) => {
     const problems = storyboardProblems(asStoryboard(raw), ctx);
     return problems.length ? problems.map((p) => `- ${p}`).join("\n") : null;
@@ -177,7 +194,7 @@ Call ${submitTool.name} once when you are done.`;
   try {
     written = await runAgentLoop({
       apiKey, model, timeoutMs: runtime.providerTimeoutMs, deadlineAt,
-      system: STORYBOARD_SYSTEM, prompt, submitTool, enableWebSearch: false,
+      system, prompt, submitTool, enableWebSearch: false,
       effort: "high",
       validate: (submitted) => check(submitted.storyboard),
     });
@@ -198,7 +215,7 @@ Call ${submitTool.name} once when you are done.`;
   try {
     const reviewed = await runAgentLoop({
       apiKey, model, timeoutMs: runtime.providerTimeoutMs, deadlineAt,
-      system: STORYBOARD_REVIEW_SYSTEM,
+      system: reviewSystem,
       prompt: `${prompt}\n\nTHE STORYBOARD TO REVIEW\n${JSON.stringify(storyboard, null, 2)}\n\nCall ${reviewTool.name} once.`,
       submitTool: reviewTool, enableWebSearch: false, effort: "high",
       validate: (r) => check(r.storyboard),

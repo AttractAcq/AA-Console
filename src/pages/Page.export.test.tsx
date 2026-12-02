@@ -18,7 +18,6 @@ vi.mock("./dashboard/DailyPackageSetupPanel", () => ({
   DailyPackageSetupPanel: ({ clientId }: { clientId: string }) => <p>Daily package setup for {clientId}</p>,
 }));
 vi.mock("./ideation/GenerationPanel", () => ({ GenerationPanel: ({ showJourney = true }: { showJourney?: boolean }) => <p>Ideation panel · journey {String(showJourney)}</p> }));
-vi.mock("./motion/CodeVideoProjectsPanel", () => ({ CodeVideoProjectsPanel: () => <p>Code video projects</p> }));
 vi.mock("./campaigns/CampaignExecutionPanel", () => ({ CampaignExecutionPanel: () => <p>Campaign table</p> }));
 
 // The workspace has its own test; here it stands for "Assets opened".
@@ -159,7 +158,6 @@ it("opens the Content Production workspace and shows daily package setup only in
     <Routes><Route path="/clients/:clientId/delivery/content-production-factory" element={<Page node={content} />} /></Routes>
   </MemoryRouter>);
   expect(screen.getByText("Ideation panel · journey false")).toBeInTheDocument();
-  expect(screen.getByText("Code video projects")).toBeInTheDocument();
   expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
     "Ideation", "Briefs", "Create", "Edit / Repurpose", "Assets", "Engine",
   ]);
@@ -234,7 +232,7 @@ it("keeps the Posts board on Meta Profile v2", async () => {
 
 it("sends a link to one of v1's library tabs to Assets, where that library now is", () => {
   const content = v6ModuleNodes.find((node) => node.id === "content-production-factory")!;
-  render(<MemoryRouter initialEntries={["/clients/client-1/delivery/content-production-factory?tab=reel-shots"]}>
+  render(<MemoryRouter initialEntries={["/clients/client-1/delivery/content-production-factory?tab=video-library"]}>
     <Routes><Route path="/clients/:clientId/delivery/content-production-factory" element={<Page node={content} />} /></Routes>
   </MemoryRouter>);
   expect(screen.getByRole("tab", { name: "Assets" })).toHaveAttribute("aria-selected", "true");
