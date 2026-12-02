@@ -7,6 +7,7 @@
 // wedged.
 
 import { resolve } from "node:path";
+import { loadVideoRenderContext } from "../video/local-theme.js";
 import { pathToFileURL } from "node:url";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RuntimeConfig } from "../config.js";
@@ -252,7 +253,12 @@ const runLocalVideoJob: JobRunner = async (sb, _config, _agent, job, deadlineAt)
   if (!localVideoWorkerPath) throw new Error("Local video worker is unavailable.");
   const { runSupabaseLocalVideoJob } = await import(pathToFileURL(resolve(localVideoWorkerPath)).href);
   const signal = AbortSignal.timeout(Math.max(1, deadlineAt - Date.now()));
-  await runSupabaseLocalVideoJob(sb, job, { signal });
+  // The client's theme and cited proof photos, resolved with the page
+  // builder's theme code so reels and pages match.
+  const { theme, images } = job.client_id && job.input_id
+    ? await loadVideoRenderContext(sb, job.client_id, job.input_id)
+    : { theme: null, images: {} };
+  await runSupabaseLocalVideoJob(sb, job, { signal, theme, images });
   return { ok: true, retryable: false, usage: { inputTokens: 0, outputTokens: 0, costUsd: 0 } };
 };
 

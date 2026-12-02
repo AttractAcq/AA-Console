@@ -60,3 +60,20 @@ test("renders a brief that an older producer already marked complete", async () 
   await runApprovedBriefJob(ports);
   assert.deepEqual(calls, ["render", "upload", "file"]);
 });
+
+test("renders a storyboard brief as motion graphics with the client's theme", async () => {
+  const { brief, calls, ports } = fixture();
+  const storyboard = { version: 1, aspect: "9:16", voice: { mode: "voiceover", pace: "brisk" }, captions: "word_highlight",
+    scenes: [{ purpose: "hook", template: "kinetic_type", seconds: 2, headline: "Hook", voiceover: "A hook line." },
+      { purpose: "cta", template: "logo_end_card", seconds: 2, headline: "Book a call.", voiceover: "" }] };
+  ports.loadApprovedBrief = async () => ({ ...brief, video_storyboard: storyboard });
+  let sentPlan;
+  const render = ports.render;
+  ports.render = async (args) => { sentPlan = JSON.parse(await (await import("node:fs/promises")).readFile(args.plan, "utf8")); return render(args); };
+  const theme = { css: ":root{--accent:#123456}", businessName: "Test Co", ctaLine: null };
+  await runApprovedBriefJob({ ...ports, theme, images: { "PRF-1": "data:image/webp;base64,AAAA" } });
+  assert.deepEqual(sentPlan.storyboard, storyboard);
+  assert.deepEqual(sentPlan.theme, theme);
+  assert.equal(sentPlan.images["PRF-1"], "data:image/webp;base64,AAAA");
+  assert.deepEqual(calls, ["render", "upload", "file"]);
+});

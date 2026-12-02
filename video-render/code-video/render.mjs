@@ -7,6 +7,8 @@ import { chromium } from "playwright";
 import { scenePlanFromApprovedBrief } from "./approved-brief.mjs";
 import { compileTimeline } from "./timeline.mjs";
 import { markup, mountStage } from "./stage.mjs";
+import { compileStoryboard } from "./storyboard.mjs";
+import { sceneMarkup, mountSceneStage } from "./scene-stage.mjs";
 import { inspectRender } from "./receipt.mjs";
 
 const types = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp" };
@@ -61,11 +63,26 @@ async function encode(page, timeline, output, audio, signal) {
 export async function renderVideo({ plan, profile, output, audio, signal }) {
   signal?.throwIfAborted();
   const input = JSON.parse(await readFile(plan, "utf8"));
-  const scenes = input.approved_brief
-    ? scenePlanFromApprovedBrief(input.approved_brief, profile, input.stills)
-    : input;
-  const timeline = compileTimeline(scenes, profile);
-  const assets = await loadAssets(timeline, dirname(resolve(plan)));
+  // A storyboard renders as motion graphics on the scene stage. Anything else
+  // (an older caption brief, a hand-written v1 plan) keeps the caption stage.
+  let timeline;
+  let stageMarkup;
+  let mount;
+  let mountArgs;
+  if (input.storyboard) {
+    timeline = compileStoryboard(input.storyboard, profile);
+    stageMarkup = sceneMarkup;
+    mount = mountSceneStage;
+    mountArgs = { timeline, theme: input.theme ?? null, images: input.images ?? {} };
+  } else {
+    const scenes = input.approved_brief
+      ? scenePlanFromApprovedBrief(input.approved_brief, profile, input.stills)
+      : input;
+    timeline = compileTimeline(scenes, profile);
+    stageMarkup = markup;
+    mount = mountStage;
+    mountArgs = { timeline, assets: await loadAssets(timeline, dirname(resolve(plan))) };
+  }
   const destination = resolve(output);
   if (extname(destination) !== ".mp4") throw new Error("Output must use the .mp4 extension.");
   const temporary = await mkdtemp(join(dirname(destination), ".code-video-"));
@@ -81,8 +98,8 @@ export async function renderVideo({ plan, profile, output, audio, signal }) {
       serviceWorkers: "block",
     });
     await page.route("**/*", (route) => route.abort());
-    await page.setContent(markup);
-    await page.evaluate(mountStage, { timeline, assets });
+    await page.setContent(stageMarkup);
+    await page.evaluate(mount, mountArgs);
     const candidate = join(temporary, basename(destination));
     await encode(page, timeline, candidate, audio ? resolve(audio) : null, signal);
     const receipt = await inspectRender(candidate, timeline, Boolean(audio));

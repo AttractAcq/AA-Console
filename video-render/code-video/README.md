@@ -49,6 +49,30 @@ captions and CTA.
 
 This package is the rendering layer. Console brief intake, per-scene narration, stored render receipts, and comment-driven revision jobs are subsequent integrations.
 
+## Storyboards: motion graphics
+
+A brief with a `video_storyboard` (written by the brief agent, see
+`agent-runtime/src/agents/brief/storyboard.ts`) renders on the scene stage
+instead of as caption slides. `storyboard.mjs` compiles it into a timeline;
+`scene-stage.mjs` builds each scene from one of 14 templates (kinetic type,
+headline and support, big number, stat stack, checklist, steps, problem list,
+compare, before/after, phone screen, quote, proof photo, split reveal, logo end
+card), animates every element from the current time alone, plays the scene's
+transition over the previous scene, and shows word-timed captions of the
+voiceover. The agent runtime passes the client's theme (the page builder's
+colours, fonts and corners as CSS custom properties) and any cleared proof
+photos the storyboard cites.
+
+Preview a storyboard as a contact sheet, without encoding:
+
+```sh
+CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+  node preview.mjs fixtures/all-templates.storyboard.json sheet.png [theme.json] [social|motion]
+```
+
+`agent-runtime/scripts/export-video-theme.ts` writes theme files for the
+page-builder fixture brands.
+
 ## Run queued Console jobs
 
 On the render host, install this package's dependencies, Chromium, FFmpeg and

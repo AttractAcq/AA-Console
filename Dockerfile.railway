@@ -20,6 +20,7 @@ RUN npm ci --omit=dev --no-audit --no-fund \
     && npx playwright install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/*
 COPY video-render/code-video/*.mjs ./
+COPY video-render/code-video/fixtures ./fixtures
 
 WORKDIR /app
 COPY --from=build /app/package.json ./
