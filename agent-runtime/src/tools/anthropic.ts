@@ -37,7 +37,8 @@ export interface AgentLoopOptions {
   deadlineAt?: number;
   model: string;
   system: string;
-  prompt: string;
+  /** Text, or content blocks when the request carries images. */
+  prompt: string | Anthropic.Messages.ContentBlockParam[];
   submitTool: SubmitToolSpec;
   enableWebSearch: boolean;
   maxTurns?: number;

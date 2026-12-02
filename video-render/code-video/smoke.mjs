@@ -75,6 +75,7 @@ try {
         return bytes ? { data: new Blob([bytes]) } : { error: { statusCode: "404" } };
       },
       async upload(key, bytes, options) {
+        if (key.endsWith(".timeline.json")) { objects.set(key, Buffer.from(bytes)); return {}; }
         assert.equal(options.upsert, false);
         assert.equal(options.contentType, "video/mp4");
         assert.equal(objects.has(key), false);

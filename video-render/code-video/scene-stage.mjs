@@ -305,20 +305,30 @@ export async function mountSceneStage({ timeline, theme, images }) {
   await Promise.all([...document.images].map((img) => img.decode().catch(() => {})));
 
   // Shrink any headline that overflows its box. Measured once, after fonts.
+  // What still overflows, or had to shrink hard, is reported for QA.
+  const issues = [];
   for (const node of sceneNodes) {
     node.classList.add("on");
     const content = node.querySelector(".content");
     for (const textNode of node.querySelectorAll(".head,.big,.half,.quote,.row,.stat,.cell")) {
       let size = parseFloat(getComputedStyle(textNode).fontSize);
       let guard = 0;
+      const original = size;
       while ((textNode.scrollWidth > textNode.clientWidth + 1 || content.scrollHeight > content.clientHeight + 1) && guard < 40) {
         size *= 0.94;
         textNode.style.fontSize = `${size}px`;
         guard += 1;
       }
+      const scene = Number(node.dataset.index) + 1;
+      if (textNode.scrollWidth > textNode.clientWidth + 1 || content.scrollHeight > content.clientHeight + 1) {
+        issues.push({ scene, kind: "overflow", text: textNode.textContent.slice(0, 80) });
+      } else if (size < original * 0.6) {
+        issues.push({ scene, kind: "shrunk", text: textNode.textContent.slice(0, 80), scale: +(size / original).toFixed(2) });
+      }
     }
     node.classList.remove("on");
   }
+  globalThis.stageIssues = issues;
 
   // ---- animation --------------------------------------------------------
   const clamp = (x) => Math.max(0, Math.min(1, x));
