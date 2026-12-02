@@ -7,7 +7,7 @@ import { renderVideo } from "./render.mjs";
  * brand with the same theme code as the page builder and embeds any cleared
  * proof photos the storyboard cites.
  */
-export async function runSupabaseLocalVideoJob(sb, row, { signal, theme = null, images = {} } = {}) {
+export async function runSupabaseLocalVideoJob(sb, row, { signal, theme = null, images = {}, voice = null } = {}) {
   const lease = { p_job_id: row.id, p_lease_owner: row.lease_owner };
   const bucket = sb.storage.from("client-media");
   const job = {
@@ -30,6 +30,8 @@ export async function runSupabaseLocalVideoJob(sb, row, { signal, theme = null, 
     bucket,
     theme,
     images,
+    voice,
+    signal,
     loadApprovedBrief,
     render: (args) => renderVideo({ ...args, signal }),
     async fileForReview({ key, receipt }) {

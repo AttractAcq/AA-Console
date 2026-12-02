@@ -255,10 +255,10 @@ const runLocalVideoJob: JobRunner = async (sb, _config, _agent, job, deadlineAt)
   const signal = AbortSignal.timeout(Math.max(1, deadlineAt - Date.now()));
   // The client's theme and cited proof photos, resolved with the page
   // builder's theme code so reels and pages match.
-  const { theme, images } = job.client_id && job.input_id
+  const { theme, images, voice } = job.client_id && job.input_id
     ? await loadVideoRenderContext(sb, job.client_id, job.input_id)
-    : { theme: null, images: {} };
-  await runSupabaseLocalVideoJob(sb, job, { signal, theme, images });
+    : { theme: null, images: {}, voice: null };
+  await runSupabaseLocalVideoJob(sb, job, { signal, theme, images, voice });
   return { ok: true, retryable: false, usage: { inputTokens: 0, outputTokens: 0, costUsd: 0 } };
 };
 

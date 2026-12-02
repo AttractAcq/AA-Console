@@ -5,6 +5,9 @@ import { RENDERABLE_STATUSES, scenePlanFromApprovedBrief } from "./approved-brie
 import { inspectRender } from "./receipt.mjs";
 import { compileTimeline } from "./timeline.mjs";
 import { compileStoryboard } from "./storyboard.mjs";
+import { narrateStoryboard, timeToNarration } from "./narrate.mjs";
+import { mixSoundtrack, writeSoundtrack } from "./soundtrack.mjs";
+import { resolveVoice } from "./voices.mjs";
 import { storeVerifiedRender } from "./verified-file.mjs";
 
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
@@ -17,7 +20,7 @@ const sha256 = /^[\da-f]{64}$/i;
  */
 export async function runApprovedBriefJob({
   job, bucket, loadApprovedBrief, fileForReview, render, probe = inspectRender,
-  theme = null, images = {},
+  theme = null, images = {}, voice = null, speak = undefined, signal = undefined,
 }) {
   if (!uuid.test(job.clientId) || !uuid.test(job.briefId) || !sha256.test(job.approvalDigest)
     || !["social", "motion"].includes(job.profile)) {
@@ -35,11 +38,19 @@ export async function runApprovedBriefJob({
   // theme. An older brief without one keeps the caption renderer.
   const approved = await currentBrief();
   const motion = approved.video_storyboard && typeof approved.video_storyboard === "object";
+  // Voice first: the narration sets each scene's length and its word timings,
+  // so the visuals land on the words.
+  const narration = motion
+    ? await narrateStoryboard(approved.video_storyboard, {
+      voice: resolveVoice(approved.video_storyboard.voice?.voice_id, voice), speak, signal,
+    })
+    : [];
+  const timed = motion ? timeToNarration(approved.video_storyboard, narration) : null;
   const storyboard = motion
-    ? { storyboard: approved.video_storyboard, theme, images }
+    ? { storyboard: timed, theme, images }
     : scenePlanFromApprovedBrief(approved, job.profile);
   const timeline = motion
-    ? compileStoryboard(approved.video_storyboard, job.profile)
+    ? compileStoryboard(timed, job.profile)
     : compileTimeline(storyboard, job.profile);
   const key = `${job.clientId}/video/approved-briefs/${job.briefId}/${job.approvalDigest}/${job.profile}.mp4`;
   const dir = await mkdtemp(join(tmpdir(), "aa-approved-video-"));
@@ -49,7 +60,7 @@ export async function runApprovedBriefJob({
     let receipt;
     if (existing.data && !existing.error) {
       await writeFile(output, Buffer.from(await existing.data.arrayBuffer()), { mode: 0o600 });
-      receipt = await probe(output, timeline, false);
+      receipt = await probe(output, timeline, motion);
     } else {
       const status = String(existing.error?.statusCode ?? "");
       if (status !== "404") {
@@ -57,7 +68,9 @@ export async function runApprovedBriefJob({
       }
       const plan = join(dir, "storyboard.json");
       await writeFile(plan, JSON.stringify(storyboard), { mode: 0o600 });
-      ({ receipt } = await render({ plan, profile: job.profile, output }));
+      // A storyboard gets a soundtrack: narration, music bed and sound effects.
+      const audio = motion ? await writeSoundtrack(join(dir, "soundtrack.wav"), mixSoundtrack(timeline, narration)) : undefined;
+      ({ receipt } = await render({ plan, profile: job.profile, output, audio }));
       await currentBrief();
       await storeVerifiedRender({ bucket, key, bytes: await readFile(output), receipt });
     }

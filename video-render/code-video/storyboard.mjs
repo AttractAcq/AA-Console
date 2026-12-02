@@ -102,7 +102,13 @@ export function compileStoryboard(storyboard, profile) {
       stat_value: text(raw.stat_value, 24, `${label} figure`),
       stat_label: text(raw.stat_label, 80, `${label} figure label`),
       proof_ref: text(raw.proof_ref, 40, `${label} proof reference`),
-      words: voiced ? estimateWordTimes(voiceover, seconds) : [],
+      // Real timings from the narration (narrate.mjs) when present; an
+      // estimate otherwise, so a preview without audio still has captions.
+      words: !voiced ? [] : Array.isArray(raw.words) && raw.words.length
+        ? raw.words
+          .filter((w) => w && typeof w.text === "string" && Number.isFinite(w.at) && Number.isFinite(w.end))
+          .map((w) => ({ text: w.text.slice(0, 60), at: Math.max(0, w.at), end: Math.min(seconds, Math.max(w.at, w.end)) }))
+        : estimateWordTimes(voiceover, seconds),
     };
     if (!scene.headline && scene.template !== "proof_photo") throw new Error(`${label} has no headline.`);
     start += frames;

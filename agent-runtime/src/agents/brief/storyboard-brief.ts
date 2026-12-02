@@ -17,6 +17,7 @@ import { appendEvent } from "../../queue.js";
 import { ProviderError, runAgentLoop } from "../../tools/anthropic.js";
 import type { ProofRecord } from "../proof.js";
 import { proofIdForRef } from "../proof.js";
+import { VOICE_MENU } from "../../video/voices.js";
 import {
   asStoryboard,
   SCENE_TEMPLATES,
@@ -66,6 +67,10 @@ HOW A GOOD SHORT VIDEO WORKS
 - Sound design follows the cut: a whoosh on slides, a pop on a reveal, a tick on each checklist item, a riser into the CTA. "none" is fine on quiet scenes.
 - Write the voiceover to be said out loud: short sentences, contractions, the viewer's words. Read it at the chosen pace and check it fits the scene length.
 - End on one action, on a logo_end_card, with the CTA as its headline.
+
+THE VOICES (voice.voice_id; empty for the client's default)
+${VOICE_MENU}
+Choose one only when the brand or audience clearly calls for it; otherwise leave it empty.
 
 THE TEMPLATES
 ${Object.entries(SCENE_TEMPLATES).map(([id, what]) => `- ${id}: ${what}`).join("\n")}
