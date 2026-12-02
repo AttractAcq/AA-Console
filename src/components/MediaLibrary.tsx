@@ -42,7 +42,8 @@ const FORMAT_NOTE: Record<string, string> = {
 /** A frame format says how many it has; a single asset says nothing extra. */
 function frameMeta(asset: MediaAsset, frames: number | undefined): string {
   const base = `${asset.ref_number ?? "—"} · ${shortDate(asset.created_at)}`;
-  if (!isMultiFrame(asset.content_format)) return base;
+  // A finished video is one file, whatever shape it runs in.
+  if (!isMultiFrame(asset.content_format) || (asset.media_type === "video" && asset.render_path)) return base;
   return `${base} · ${frames ?? 0} frame${frames === 1 ? "" : "s"}`;
 }
 
@@ -63,10 +64,16 @@ export function MediaLibrary({
   contentFormat = "single",
 }: {
   mediaType?: "image" | "text" | "video";
-  /** Frame formats have their own libraries; the plain ones ask for single. */
-  contentFormat?: "single" | "carousel" | "story";
+  /**
+   * Frame formats have their own libraries; the plain ones ask for single.
+   * "any" lists every shape, which the video library needs: a rendered reel
+   * or Story is one video file, not a set of frames.
+   */
+  contentFormat?: "single" | "carousel" | "story" | "any";
 }) {
   const { clientId } = useParams<{ clientId: string }>();
+  /** How the empty state and labels describe this library. */
+  const shape = contentFormat === "any" ? "single" : contentFormat;
   const [sort, setSort] = useState<SortOptionId>(dateSortOptions[0].id);
   const [assets, setAssets] = useState<MediaAsset[]>([]);
   const urls = useSignedPreviewPaths("client-media", assets.map((asset) =>
@@ -91,7 +98,7 @@ export function MediaLibrary({
     }
     const rows = await fetchClientAssets(clientId, {
       ...(mediaType ? { mediaType } : {}),
-      contentFormat,
+      ...(contentFormat === "any" ? {} : { contentFormat }),
       ascending: sort === "oldest",
     });
     setAssets(rows);
@@ -157,9 +164,9 @@ export function MediaLibrary({
       {notice && <p className="mb-3 text-sm text-brand-strong">{notice}</p>}
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">Loading {libraryNoun(mediaType, contentFormat)}…</p>
+        <p className="text-sm text-muted-foreground">Loading {libraryNoun(mediaType, shape)}…</p>
       ) : assets.length === 0 ? (
-        <EmptyState label={emptyLabel(mediaType, contentFormat)} />
+        <EmptyState label={emptyLabel(mediaType, shape)} />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {assets.map((asset) => (

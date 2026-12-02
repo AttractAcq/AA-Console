@@ -8,7 +8,7 @@ const { from, useParams, navigate } = vi.hoisted(() => ({
 vi.mock("../../lib/supabase", () => ({ supabase: { from } }));
 vi.mock("react-router-dom", () => ({ useParams, useNavigate: () => navigate }));
 vi.mock("../../components/MediaLibrary", () => ({
-  MediaLibrary: ({ mediaType }: { mediaType: string }) => <div>library:{mediaType}</div>,
+  MediaLibrary: ({ mediaType, contentFormat }: { mediaType: string; contentFormat?: string }) => <div>library:{mediaType}:{contentFormat}</div>,
 }));
 
 import { VideoLibraryPanel } from "./VideoLibraryPanel";
@@ -38,7 +38,7 @@ describe("the video library", () => {
 
   it("lists every video in the media library", async () => {
     show(0);
-    expect(await screen.findByText("library:video")).toBeInTheDocument();
+    expect(await screen.findByText("library:video:any")).toBeInTheDocument();
     expect(screen.queryByText(/Edit \/ Repurpose/)).toBeNull();
   });
 });
