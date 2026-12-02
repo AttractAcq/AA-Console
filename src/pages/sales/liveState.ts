@@ -70,3 +70,15 @@ export function sinceLabel(iso: string | null, now: Date = new Date()): string {
   if (hours < 24) return `${hours}h ago`;
   return `${Math.floor(hours / 24)}d ago`;
 }
+
+/**
+ * What still stops an agent going to public-use review, in the order a person
+ * fixes it. request_sales_agent_public_use_v6 refuses all three; saying which
+ * one here is better than offering the button and showing its refusal.
+ */
+export function publicUseBlocker(agent: { built_at: string | null; page_id: string | null; status: string }): string | null {
+  if (!agent.built_at) return "Build the agent first.";
+  if (!agent.page_id) return "Attach the page it answers on first.";
+  if (agent.status !== "live") return "Put it live first.";
+  return null;
+}
