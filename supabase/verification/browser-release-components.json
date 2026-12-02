@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "runtimeSha": "4cda62a4266bf0b884dac247987232402866c04f",
+  "runtimeSha": "cf1d67b996bb91fd9dd28ed3ac868d3d43131cd3",
   "gatewaySha": "a71aa6451e70d09c4fae2a5aaba881867459c265",
-  "migrationHead": "20261124063800"
+  "migrationHead": "20261201120000"
 }
