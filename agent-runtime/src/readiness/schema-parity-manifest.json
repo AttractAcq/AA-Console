@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "migrationSourceDigest": "8277cc9d0a5922f066f43deeb05e3479a362fa1e1e02d51cf4f5e6a258477b9e",
-  "generatedTypesSha256": "f518da793b06ecc8d3c85e89ae359a499731e45523587d5af84456f05a6a1b87",
-  "generatedSchemaBodySha256": "53520136e188685c2675d9d0c08af1ee8fa29cda5f58afdeb3e4bdcc84ccc1c5",
+  "migrationSourceDigest": "149d40362021952737aa4bafacdd24e6f74b22a86880ffc5f9ac06d8fa4c49c7",
+  "generatedTypesSha256": "844c3b1ca09463d5d45b48f21678cef96a71983e8311a4611539299b474da129",
+  "generatedSchemaBodySha256": "a349e907927cb7abf079db36e574923d2e3c3ed851bf1b946452f33ed846019b",
   "localMigrations": [
     {
       "version": "20260903104450",
@@ -5232,6 +5232,13 @@
       "filename": "20261202110000_730_local_video_needs_no_frames.sql",
       "sha256": "4426456bbf2cdb21e769ad3e8ac955104daf8e9fc80712fa5832995edf4c7d7f",
       "trimmedMd5": "caea432258c20a1a45fbe507041bc7b8"
+    },
+    {
+      "version": "20261203090000",
+      "name": "731_local_video_rights_evidence",
+      "filename": "20261203090000_731_local_video_rights_evidence.sql",
+      "sha256": "a5c680e4d8206b1186b6776de448ca746cbc8a499e30547994b0923d4255b86c",
+      "trimmedMd5": "0beb155932fc50152ef3b892dd34ff98"
     }
   ],
   "historySql": "select version,name,\n  coalesce(cardinality(statements),0)::integer as statement_count,\n  md5(array_to_string(statements,chr(10))) as stored_sql_md5,\n  case when cardinality(statements)=1 then md5(rtrim(statements[1],' ' || chr(10) || chr(13) || chr(9))) else null end as single_statement_trimmed_md5\n  from supabase_migrations.schema_migrations order by version",
