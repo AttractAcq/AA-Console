@@ -46293,6 +46293,10 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      local_video_render_evidence_v9: {
+        Args: { p_asset_id: string }
+        Returns: boolean
+      }
       local_video_worker_input_v1: {
         Args: { p_job_id: string; p_lease_owner: string }
         Returns: Json
