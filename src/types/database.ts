@@ -50964,6 +50964,16 @@ export type Database = {
         Args: { p_limit?: number }
         Returns: number
       }
+      settle_image_agent_budget_turn: {
+        Args: {
+          p_attempt: number
+          p_job_id: string
+          p_owner: string
+          p_turn: number
+          p_usd: number
+        }
+        Returns: undefined
+      }
       settle_reviewed_image_attempt: {
         Args: {
           p_input: number
