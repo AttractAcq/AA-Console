@@ -25,7 +25,7 @@ import type { JobResult } from "../../orchestration/dispatch.js";
 import type { AgentJobRow } from "../../queue.js";
 import { handOffToSlot } from "../../engine/slot.js";
 import { appendEvent } from "../../queue.js";
-import { HardBudgetHold } from "../../orchestration/hard-budget.js";
+import { HardBudgetHold, IMAGE_MODEL, hardBudget, imageUsageUsd } from "../../orchestration/hard-budget.js";
 import { ProviderError, runAgentLoop } from "../../tools/anthropic.js";
 import { OpenAiError, runStructuredCompletion } from "../../tools/openai.js";
 import { estimateCostUsd } from "../../usage/cost.js";
@@ -59,7 +59,7 @@ import {
   remadeSet,
 } from "./frameRemake.js";
 import type { BusinessContext } from "../shared.js";
-import { RenderError, estimateImageCostUsd, renderImage, textOnlyImageUsage, type ReferenceImage } from "./render.js";
+import { QUALITIES, RenderError, SIZES, estimateImageCostUsd, renderImage, textOnlyImageUsage, type ReferenceImage, type RenderedImage } from "./render.js";
 import { attestCreativeAssetBytes } from "../../creative/attest-asset-route.js";
 import { reusableFramedRenderAsset, reusableGeneratedAsset } from "./generatedAsset.js";
 import { compositionNote, frameVerdict, isNearlyBlank, measureComposition } from "./screen.js";
@@ -496,14 +496,10 @@ export async function runCreativeBuildJob(
     }
     throw new HardBudgetHold("Independent artwork is held until the renderer has a verified per-call spending ceiling.");
   }
-  // Only single text builds on the reserved Messages loop have a priced bound.
   // Read the persisted route before any concept, renderer or provider side effect.
   if (job.hard_budget_required) {
-    if (render.client_id !== job.client_id || render.job_id !== job.id ||
-        generation.client_id !== job.client_id || typed.client_id !== job.client_id ||
-        typed.purpose !== "client" || typed.media_type !== "text" || typed.content_format !== "single" ||
-        generation.media_type !== "text" || remake || render.reference_path || generation.reference_path) {
-      throw new HardBudgetHold("Only a same-client single text draft has a reviewed creative budget bound.");
+    if (!hardBudgetCreativeRoute(job, render, generation, typed, Boolean(remake), config.imageModel)) {
+      throw new HardBudgetHold("Only a same-client single text draft or a text-prompted image, carousel or story build has a reviewed creative budget bound.");
     }
     config = { ...config, conceptProvider: "anthropic" };
   }
@@ -944,7 +940,7 @@ Call ${submitTool.name} once when you are done.`;
         brand,
       );
       await checkRecruitmentSignoff();
-      const out = await renderImage(config, framePrompt(replacement, total, composed), {
+      const out = await renderImageWithinBudget(config, framePrompt(replacement, total, composed), {
         size: renderSize,
         quality: renderQuality,
         reference: null,
@@ -977,6 +973,7 @@ Call ${submitTool.name} once when you are done.`;
       }
       await appendEvent(sb, job.id, `Carried ${total - 1} frames across unchanged.`);
     } catch (error) {
+      if (error instanceof HardBudgetHold) throw error;
       const message = error instanceof Error ? error.message : String(error);
       await fail(message);
       return { ok: false, retryable: error instanceof RecruitmentApprovalHold ? false : error instanceof RenderError ? error.retryable : true, failureMessage: message, usage };
@@ -1071,7 +1068,7 @@ Call ${submitTool.name} once when you are done.`;
           );
           const prompt = framePrompt(frame, total, composed);
           await checkRecruitmentSignoff();
-          const out = await renderImage(config, prompt, {
+          const out = await renderImageWithinBudget(config, prompt, {
             size: renderSize,
             quality: renderQuality,
           });
@@ -1090,6 +1087,7 @@ Call ${submitTool.name} once when you are done.`;
         },
       });
     } catch (error) {
+      if (error instanceof HardBudgetHold) throw error;
       const message = error instanceof Error ? error.message : String(error);
       // Stored frames survive a retry. A nearly blank frame instead stops for
       // an operator decision, so repeated paid calls cannot hide the defect.
@@ -1175,7 +1173,7 @@ Call ${submitTool.name} once when you are done.`;
   let image;
   try {
     await checkRecruitmentSignoff();
-    image = await renderImage(config, imagePrompt, {
+    image = await renderImageWithinBudget(config, imagePrompt, {
       size: renderSize,
       quality: renderQuality,
       reference,
@@ -1266,6 +1264,68 @@ Call ${submitTool.name} once when you are done.`;
 }
 
 /** The committed permit covers one provider submission, including across worker restarts. */
+const HARD_BUDGET_FRAMED_FORMATS = new Set(["carousel", "story"]);
+
+/**
+ * The creative routes with a reviewed hard-budget bound: a same-client text
+ * draft, or a client image, carousel or story rendered from a text prompt on
+ * GPT-Image-2. Every concept turn and every image call reserves separately.
+ * Reference edits, frame remakes and other image models stay held: their
+ * input or model has no reviewed price. Video never renders here.
+ */
+export function hardBudgetCreativeRoute(
+  job: Pick<AgentJobRow, "id" | "client_id">,
+  render: { client_id: unknown; job_id: unknown; quality: unknown; size: unknown; reference_path: unknown },
+  generation: { client_id: unknown; media_type: unknown; reference_path: unknown },
+  brief: { client_id: unknown; purpose: unknown; media_type: unknown; content_format: unknown },
+  remake: boolean,
+  imageModel: string | undefined,
+): boolean {
+  if (render.client_id !== job.client_id || render.job_id !== job.id || generation.client_id !== job.client_id ||
+      brief.client_id !== job.client_id || brief.purpose !== "client" || remake ||
+      render.reference_path || generation.reference_path) return false;
+  if (brief.media_type === "text") return brief.content_format === "single" && generation.media_type === "text";
+  return brief.media_type === "image" && generation.media_type === "image" &&
+    (brief.content_format === "single" || HARD_BUDGET_FRAMED_FORMATS.has(String(brief.content_format))) &&
+    imageModel === IMAGE_MODEL &&
+    (QUALITIES as readonly unknown[]).includes(render.quality) && (SIZES as readonly unknown[]).includes(render.size);
+}
+
+/**
+ * Every paid image call of an enrolled job reserves its bound first and
+ * settles from the provider's usage receipt. A lost or incomplete receipt
+ * keeps the full reservation and holds the job for reconciliation.
+ */
+export async function renderImageWithinBudget(
+  config: RuntimeConfig,
+  prompt: string,
+  opts: Parameters<typeof renderImage>[2],
+): Promise<RenderedImage> {
+  const budget = hardBudget.getStore();
+  if (!budget) return renderImage(config, prompt, opts);
+  if (opts.reference || opts.onReceipt) {
+    throw new HardBudgetHold("Image edits from a reference have no reviewed creative budget bound.");
+  }
+  const model = opts.model ?? config.imageModel;
+  const call = await budget.beforeImageCall(model, prompt);
+  let usd: number | null = null;
+  let rendered: RenderedImage | undefined;
+  let failure: unknown;
+  try {
+    rendered = await renderImage(config, prompt, {
+      ...opts, model, onReceipt: async (receipt) => { usd = imageUsageUsd(receipt.usage); },
+    });
+  } catch (error) {
+    failure = error;
+  }
+  if (usd === null) {
+    throw new HardBudgetHold("Image provider usage is missing or incomplete. Full reservation retained for reconciliation.");
+  }
+  await budget.settleImageCall(call, usd);
+  if (failure !== undefined) throw failure;
+  return rendered as RenderedImage;
+}
+
 async function runReviewedImageAttempt(
   sb: SupabaseClient, config: RuntimeConfig, job: AgentJobRow, brief: BriefRow,
   renderId: string, generationId: string,

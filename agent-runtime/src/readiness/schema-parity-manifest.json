@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "migrationSourceDigest": "8277cc9d0a5922f066f43deeb05e3479a362fa1e1e02d51cf4f5e6a258477b9e",
-  "generatedTypesSha256": "f518da793b06ecc8d3c85e89ae359a499731e45523587d5af84456f05a6a1b87",
-  "generatedSchemaBodySha256": "53520136e188685c2675d9d0c08af1ee8fa29cda5f58afdeb3e4bdcc84ccc1c5",
+  "migrationSourceDigest": "c993f30c38b90d411d7359ab4798fc48fabdf5ebe1e7d57ccdfe3f8a390de161",
+  "generatedTypesSha256": "abb3217a74dc6372dbef67b9f6695295adb664d3c598468531cb24633bad4cb3",
+  "generatedSchemaBodySha256": "8f0198eb6b165095b6d8e614f84b08f60bcae36f41c2c629b799f7620adbb7ef",
   "localMigrations": [
     {
       "version": "20260903104450",
@@ -5232,6 +5232,13 @@
       "filename": "20261202110000_730_local_video_needs_no_frames.sql",
       "sha256": "4426456bbf2cdb21e769ad3e8ac955104daf8e9fc80712fa5832995edf4c7d7f",
       "trimmedMd5": "caea432258c20a1a45fbe507041bc7b8"
+    },
+    {
+      "version": "20261203090000",
+      "name": "731_reviewed_image_call_settlement",
+      "filename": "20261203090000_731_reviewed_image_call_settlement.sql",
+      "sha256": "660e09d5352798be974ee3cd7ea150508979061fb8967e5b6fc711c57f25a15d",
+      "trimmedMd5": "a11172367aebe1cd38d4e79cb661fd04"
     }
   ],
   "historySql": "select version,name,\n  coalesce(cardinality(statements),0)::integer as statement_count,\n  md5(array_to_string(statements,chr(10))) as stored_sql_md5,\n  case when cardinality(statements)=1 then md5(rtrim(statements[1],' ' || chr(10) || chr(13) || chr(9))) else null end as single_statement_trimmed_md5\n  from supabase_migrations.schema_migrations order by version",

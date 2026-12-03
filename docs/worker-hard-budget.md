@@ -23,7 +23,7 @@ The research bound allows ten server sampling iterations, each with a full 1,048
 
 ## Coverage and recovery
 
-Market, ICP, Offer Strategy, Opportunity Discovery, Evaluation, Opportunity Strategy, Offer Compile and Campaign Plan use the shared reservation protocol. Other queue agents hold before dispatch. Client-scoped direct draft routes, Master chat and the public sales widget check enrollment before provider use and hold enrolled clients. A failed policy lookup holds the request. Revalidate model prices, tool charges and limits before enabling a new configuration.
+Market, ICP, Offer Strategy, Opportunity Discovery, Evaluation, Opportunity Strategy, Offer Compile, Campaign Plan, Landing Page, Sales Agent and Creative Build use the shared reservation protocol. A reviewed bound is an entry in `searchLimits` in `agent-runtime/src/orchestration/hard-budget.ts`: the agent's fixed web-search allowance, which with the model tariff sizes each turn's reservation. Other queue agents hold before dispatch with "This agent has no reviewed model-spend bound." Client-scoped direct draft routes, Master chat and the public sales widget check enrollment before provider use and hold enrolled clients. A failed policy lookup holds the request. Revalidate model prices, tool charges and limits before enabling a new configuration.
 
 Turn zero reserves before dispatch. The first provider turn atomically replaces it. Every subsequent turn and retry competes for the same client-month balance. The enrolled worker disables SDK retries and redirects and requests standard global inference. An older worker cannot enter running for an enrolled job without the matching dispatch reservation.
 
@@ -34,3 +34,14 @@ A confirmed provider receipt settles token usage by model and cache TTL, plus se
 Migration 20261124062200 creates an empty private permit table. After a specific cost exception and release approval, the operator can insert one permit for the exact enrolled client, UTC month and brief. Bind it to the reviewed SHA-256 of the UTF-8 PostgreSQL JSON array text for Argument, Script and Visual direction. Keep the row as the permanent record of the decision. A repeated queue action returns its existing job.
 
 The worker transfers the dispatch reservation to the single Images API call and sends only Visual direction. The private receipt records the provider request ID and reported text input and image output tokens. Console prices those counters at the standard direct API tariff. A charge above the reservation is recorded in full and reduces the shared balance. Check the provider billing record for account-specific adjustments. Missing usage or an ambiguous outcome keeps the reservation open for reconciliation. Inspect the provider receipt, render storage path and filed draft before recovery.
+
+## Creative image, carousel and story builds
+
+Creative Build reserves its concept turns like any text agent. It also reserves each GPT-Image-2 call separately, in the same turn sequence. The run holds before the concept unless every one of these is true: the client is the same throughout, the brief is a client brief, and it is a text single, or an image single, carousel or story. The render must have no reference image, it must not be a frame remake, the image model must be `gpt-image-2`, and the quality and size must be known values.
+
+| Call | Reservation |
+|---|---:|
+| Concept turn, Opus 5, text only | USD 7.3536 |
+| One GPT-Image-2 call | (prompt UTF-8 bytes + 1,000) × USD 5/M + 20,000 × USD 30/M, about USD 0.62 |
+
+OpenAI publishes no per-image output-token table for GPT-Image-2. The 20,000-token ceiling is over three times the runtime's high-quality estimate (USD 0.165) and over three times the published gpt-image-1 high portrait figure (6,240 tokens). Migration 20261203090000 settles each image call from its text-only usage receipt and records the charge in full, even above the reservation. After an overrun, the job holds before its next image call. A missing or incomplete receipt keeps the full reservation and holds the job for reconciliation. A carousel or story of N frames therefore books at most one image reservation at a time, and settles N actual charges.
